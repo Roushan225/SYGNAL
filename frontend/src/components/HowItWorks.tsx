@@ -127,62 +127,6 @@ const FLOW_STEPS: FlowStep[] = [
   },
 ];
 
-const AWS_SERVICES: {
-  service: string;
-  role: string;
-  status: string;
-  kind: StatusKind;
-}[] = [
-  {
-    service: "AWS IoT Core",
-    role: "Ingest normalised vehicle telemetry ({ id, position, speed, direction, timestamp }).",
-    status: "Planned (not yet deployed)",
-    kind: "planned",
-  },
-  {
-    service: "Amazon Kinesis",
-    role: "Stream high-frequency highway corridor events in ordered partitions.",
-    status: "Planned (not yet deployed)",
-    kind: "planned",
-  },
-  {
-    service: "AWS Lambda",
-    role: "Evaluate sliding-window speed collapse and update upstream queue-tail bounds.",
-    status: "Planned (threshold UI in demo)",
-    kind: "planned",
-  },
-  {
-    service: "Amazon Location Service",
-    role: "Map-match GPS points to carriageway direction with confidence scoring.",
-    status: "Planned (not yet deployed)",
-    kind: "planned",
-  },
-  {
-    service: "Amazon DynamoDB",
-    role: "Store corridor segment state (Normal / Advisory / Stopped) and queue tail.",
-    status: "Planned (not yet deployed)",
-    kind: "planned",
-  },
-  {
-    service: "Amazon EventBridge",
-    role: "Publish state transitions when a stop confirms or the warning zone expands.",
-    status: "Planned (not yet deployed)",
-    kind: "planned",
-  },
-  {
-    service: "Amazon Polly",
-    role: "Synthesise hands-free English and Hindi spoken driver alerts.",
-    status: "Simulated via Web Speech · Polly planned",
-    kind: "simulated",
-  },
-  {
-    service: "Telecom Alert Adapter",
-    role: "Pluggable interface to cell-broadcast channels without a required driver app.",
-    status: "Roadmap (visualised in 3D demo)",
-    kind: "planned",
-  },
-];
-
 function StepDiagram({ step }: { step: string }) {
   switch (step) {
     case "01":
@@ -483,32 +427,6 @@ export default function HowItWorks() {
                 </dd>
               </div>
             </dl>
-          </div>
-        </div>
-
-        {/* Proposed AWS & Delivery Architecture Blueprint */}
-        <div className="how-aws-blueprint">
-          <div className="how-aws-head">
-            <div>
-              <h3>Proposed AWS &amp; Delivery Architecture</h3>
-              <p>
-                Target services for production ingestion, carriageway map-matching, state tracking, and bilingual voice synthesis. Availability in <code>ap-south-1</code> / <code>ap-south-2</code> and live timings remain to be verified.
-              </p>
-            </div>
-            <span className="how-pill pill-planned">Architecture blueprint · Not yet deployed</span>
-          </div>
-
-          <div className="how-aws-grid">
-            {AWS_SERVICES.map((svc) => (
-              <div key={svc.service} className="how-aws-cell">
-                <div className="how-aws-cell-top">
-                  <strong>{svc.service}</strong>
-                  <span className={`how-rail-dot dot-${svc.kind}`} title={svc.status} />
-                </div>
-                <p>{svc.role}</p>
-                <span className="how-aws-cell-status">{svc.status}</span>
-              </div>
-            ))}
           </div>
         </div>
       </div>

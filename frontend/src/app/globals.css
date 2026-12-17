@@ -1194,7 +1194,6 @@ html.lenis body {
   grid-template-columns: 0.42fr 0.58fr;
   gap: clamp(1.25rem, 3vw, 2.25rem);
   align-items: start;
-  margin-bottom: clamp(2.5rem, 5vw, 3.75rem);
 }
 .how-rail {
   display: flex;
@@ -1409,75 +1408,6 @@ html.lenis body {
   color: #ffffff;
 }
 
-/* AWS Blueprint Strip */
-.how-aws-blueprint {
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid var(--border-dark);
-  border-radius: 16px;
-  padding: clamp(1.4rem, 3vw, 2.2rem);
-}
-.how-aws-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-bottom: 1.5rem;
-}
-.how-aws-head h3 {
-  margin: 0 0 0.4rem;
-  font-size: 1.25rem;
-  color: #ffffff;
-}
-.how-aws-head p {
-  margin: 0;
-  max-width: 66ch;
-  font-size: 0.92rem;
-  line-height: 1.55;
-  color: var(--muted-dark);
-}
-.how-aws-head code {
-  color: #9ec0ff;
-}
-.how-aws-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.9rem;
-}
-.how-aws-cell {
-  background: var(--midnight-card);
-  border: 1px solid rgba(164, 190, 228, 0.14);
-  border-radius: 12px;
-  padding: 1.05rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.how-aws-cell-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-}
-.how-aws-cell-top strong {
-  font-size: 0.95rem;
-  color: #ffffff;
-}
-.how-aws-cell p {
-  margin: 0;
-  font-size: 0.84rem;
-  line-height: 1.48;
-  color: var(--muted-dark);
-  flex: 1;
-}
-.how-aws-cell-status {
-  font-size: 0.76rem;
-  font-weight: 500;
-  color: #9ec0ff;
-  padding-top: 0.45rem;
-  border-top: 1px solid rgba(164, 190, 228, 0.12);
-}
-
 @media (max-width: 1024px) {
   .how-console {
     grid-template-columns: 1fr;
@@ -1485,13 +1415,9 @@ html.lenis body {
   .how-detail {
     position: static;
   }
-  .how-aws-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 640px) {
-  .how-spec-grid,
-  .how-aws-grid {
+  .how-spec-grid {
     grid-template-columns: 1fr;
   }
 }

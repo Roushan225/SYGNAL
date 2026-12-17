@@ -4,6 +4,5 @@
 - Rolls Royce by David Sirera (Sketchfab). Licence to be confirmed.
 - Police Car by Quaternius (CC0 expected). Licence to be confirmed.
 - CAR Model by Ignition Labs (Sketchfab). Licence to be confirmed.
-- Camaro ZL1 2017 by Kris Tong (Sketchfab). Licence to be confirmed.
 - Tree Collection (Birch, Pine, Simple, Stylized) from Poly Pizza. Author and licence to be confirmed on the Poly Pizza page.
 - Radio tower by Poly by Google (Poly Pizza / Google Poly). Licence to be confirmed (Google Poly models were CC-BY).

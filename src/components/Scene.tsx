@@ -351,17 +351,34 @@ function Hero() {
   );
 }
 
-type Traffic = { url: string; lane: number; d0: number; v: number; length: number; flip?: boolean };
+type Traffic = { url: string; lane: number; d0: number; v: number; length: number; flip?: boolean; tint?: string };
+
+// repaint a copy of a car model so one model can stand in for several cars
+function tintCar(c: THREE.Object3D, tint?: string) {
+  if (!tint) return;
+  const col = new THREE.Color(tint);
+  c.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const out = mats.map((mt) => {
+      const cl = (mt as THREE.MeshStandardMaterial).clone();
+      if (/^car$|body/i.test(cl.name)) cl.color.multiply(col);
+      return cl;
+    });
+    m.material = Array.isArray(m.material) ? out : out[0];
+  });
+}
 
 // Every car in a lane drives at the same speed, so cars never pass through each other.
 // Distances are metres ahead of the hero at the start. All lanes are a little slower than the hero,
 // so cars drift back slowly and end up queueing behind the crash.
 const TRAFFIC: Traffic[] = [
   { url: "/models/rolls-royce.glb", lane: LANES[0], d0: 34, v: 0.97, length: 5.2 },
-  { url: "/models/camaro-zl1.glb", lane: LANES[0], d0: 62, v: 0.97, length: 4.8, flip: true },
+  { url: "/models/rolls-royce.glb", lane: LANES[0], d0: 62, v: 0.97, length: 5.2, tint: "#aeb9c7" },
   { url: "/models/car-ignition.glb", lane: LANES[1], d0: 30, v: 0.985, length: 4.4 },
   { url: "/models/rolls-royce.glb", lane: LANES[1], d0: 55, v: 0.985, length: 5.2 },
-  { url: "/models/camaro-zl1.glb", lane: LANES[2], d0: 38, v: 0.96, length: 4.8, flip: true },
+  { url: "/models/rolls-royce.glb", lane: LANES[2], d0: 38, v: 0.96, length: 5.2, tint: "#6b7480" },
   { url: "/models/car-ignition.glb", lane: LANES[2], d0: 62, v: 0.96, length: 4.4 },
 ];
 
@@ -370,7 +387,7 @@ const TRAFFIC_POS = [0, 1, 2, 3].map(() => new THREE.Vector3());
 function TrafficCar({ t, idx }: { t: Traffic; idx?: number }) {
   const gltf = useGLTF(t.url);
   const ref = useRef<THREE.Group>(null);
-  const prep = useMemo(() => prepare(gltf.scene, t.length), [gltf, t.length]);
+  const prep = useMemo(() => prepare(gltf.scene, t.length, (c) => tintCar(c, t.tint)), [gltf, t.length, t.tint]);
   useFrame(() => {
     if (!ref.current) return;
     const d = t.d0 + (t.v - 1) * story.travel;
@@ -416,10 +433,10 @@ function Tag({ id, position, at }: { id: string; position?: [number, number, num
 
 // spaced so no two cars overlap
 const CRASH_CARS = [
-  { url: "/models/rolls-royce.glb", lane: -3.8, dz: 0, yaw: 0.3, length: 5.2, flip: false },
-  { url: "/models/camaro-zl1.glb", lane: 0.2, dz: -5, yaw: -0.4, length: 4.8, flip: true },
+  { url: "/models/rolls-royce.glb", lane: -3.8, dz: 0, yaw: 0.3, length: 5.2, flip: false, tint: undefined as string | undefined },
+  { url: "/models/rolls-royce.glb", lane: 0.2, dz: -5, yaw: -0.4, length: 5.2, flip: false, tint: "#c9d3e0" },
   { url: "/models/car-ignition.glb", lane: 3.8, dz: 1, yaw: 0.2, length: 4.4, flip: false },
-  { url: "/models/camaro-zl1.glb", lane: -3.6, dz: -12, yaw: 1.0, length: 4.8, flip: true },
+  { url: "/models/car-ignition.glb", lane: -3.6, dz: -12, yaw: 1.0, length: 4.4, flip: false },
   { url: "/models/rolls-royce.glb", lane: 3.8, dz: -11, yaw: -0.3, length: 5.2, flip: false },
   { url: "/models/car-ignition.glb", lane: 0, dz: -19, yaw: 0.7, length: 4.4, flip: false },
 ];
@@ -451,7 +468,7 @@ function Hazard({ p }: { p: Prepared }) {
 function CrashCar({ c }: { c: (typeof CRASH_CARS)[number] }) {
   const gltf = useGLTF(c.url);
   const ref = useRef<THREE.Group>(null);
-  const prep = useMemo(() => prepare(gltf.scene, c.length), [gltf, c.length]);
+  const prep = useMemo(() => prepare(gltf.scene, c.length, (o) => tintCar(o, c.tint)), [gltf, c.length, c.tint]);
   useFrame(() => {
     if (!ref.current) return;
     ref.current.position.set(c.lane * story.carScale, 0, -crashDistance() + c.dz * story.carScale);
@@ -676,4 +693,4 @@ export default function Scene() {
   );
 }
 
-[...TREE_FILES, "/models/ferrari.glb", "/models/rolls-royce.glb", "/models/camaro-zl1.glb", "/models/car-ignition.glb", "/models/radio-tower.glb"].forEach((u) => useGLTF.preload(u));
+[...TREE_FILES, "/models/ferrari.glb", "/models/rolls-royce.glb", "/models/car-ignition.glb", "/models/radio-tower.glb"].forEach((u) => useGLTF.preload(u));

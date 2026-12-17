@@ -1198,3 +1198,271 @@ Then: stop n8n (`docker compose down`), delete the Telegram bot in BotFather (`/
 3. The exact function-URL or API Gateway permissions on your AWS account version (the commands above use API Gateway; if `add-permission` or quick-create fails, follow the console's "create HTTP API" wizard with the same Lambda target).
 4. Whether Location Service is worth the time (Section 12.2).
 5. Growing-queue logic: the detector raises one alert per transition; extending the warning zone upstream as the queue tail moves back is **not yet implemented** and must be built and tested.
+
+---
+
+# Part 2: keep it alive for judging, and let the judge take part
+
+Added after the first version. Two problems: (1) we do not know **when** a judge will open the demo, and free offers end; (2) we want the judge to be **a participant**: they press a button and a labelled simulation alert lands on their own phone or inbox while they watch. Everything below uses n8n for the notification step, as decided.
+
+## 19. Will the demo still work on judging day?
+
+### 19.1 What the free offers really are (checked from public pages on 17 Dec 2026; re-check in your Billing console)
+
+- **AWS:** for accounts opened after 15 July 2025, the free plan lasts up to **6 months or until the free credits (up to 200 USD) are used, whichever comes first**. When it ends the account is closed and data is kept 90 days; the plan cannot be extended. Upgrading to a paid plan keeps unused credits. The pages disagree on how long credits last (6 or 12 months), so read the expiry date shown in your Billing console. Accounts opened before that date follow the older rules.
+- **The "14 days" is most likely n8n Cloud's trial.** The n8n Cloud trial is 14 days, capped at about 1,000 executions, and the instance is **deleted** when the trial ends without an upgrade (workflows can be downloaded for 90 days). n8n Cloud has no permanent free plan. The free route is **self-hosting the Community Edition**, which needs a server you keep running.
+- We did **not** verify the free-tier limits of Render, Railway, Vercel or any email service. Check their current pages before relying on them.
+
+### 19.2 Plan
+
+1. **The recorded video is the main submission.** It must work even if every live service is off. Say in the README and on the site: "The live demo may be offline after DATE. The video shows the full flow."
+2. **The live path is a bonus** and must be tiny and cheap: the AWS pipeline you already built (IoT Core, Kinesis, one Lambda, DynamoDB, EventBridge) plus one n8n workflow. At demo volume this costs very little, so it fits inside the AWS credits for the first months. Re-check your own bill.
+3. **Do not host n8n on a laptop for judging.** It goes offline when the laptop sleeps and the tunnel address changes, which breaks the EventBridge destination. Pick one:
+   - n8n Cloud (the 14-day trial covers a short judging window; the instance is deleted afterwards; check the dates against the submission deadline and judging dates);
+   - a small always-on server you control with Docker (a cloud VM, or a container platform; check current prices and free limits first; use a stable domain or tunnel);
+   - the same AWS account on a small instance (counts against your credits).
+   Whatever you choose, give n8n a **stable public URL** and put that in the EventBridge destination (Section 13.4).
+4. **Protect the budget.** Keep the budget alarm from Section 1.5. Set a concurrency cap on the demo Lambda (Section 20.3). Keep the 1-hour DynamoDB TTL.
+5. **Switch off cleanly.** After judging, run Section 15. A "kill switch" is simply disabling the n8n workflow or the EventBridge rules; the page then shows "live demo is offline, watch the video".
+6. **A second chance:** if a judge asks for a live run after your free period ended, create a fresh AWS account and repeat Sections 1 to 13 (about half a day, because the scripts are the same). Keep the commands in this file current so that is possible.
+
+## 20. The judge takes part: "Try it live"
+
+### 20.1 What the judge sees
+
+1. On the site, a box "Try it live". The judge chooses **Telegram** (recommended) or **email**.
+2. Telegram: the page shows a button and QR code for `https://t.me/<YOUR_BOT_NAME>?start=<run_id>` (the page makes a random `run_id`, 8 lowercase letters or digits). Tapping it opens the bot; the bot replies "Connected. Go back to the page and press Simulate."
+   Email: the judge types an address and ticks "Send me one simulated alert" (consent).
+3. The judge presses **Simulate fog crash**.
+4. Within about 15 to 25 seconds (the simulated cars have to collapse and the detector has to confirm), their phone or inbox shows: "SIMULATION ONLY. Control room alert: CRITICAL on segment..., warn drivers within about 290 m." A moment later: "Warning published to drivers (demo auto-approve)."
+5. The page shows the same live state from the API (the alert, the warning distance, the evidence, the delay stamps).
+
+Why Telegram first: no spam folder, no sender reputation, instant buzz, and no email address needs to be stored. Email works too but can land in spam (tell the judge to check) and depends on your mail sender (below).
+
+### 20.2 Honest design rules for this feature
+
+- Every message says **SIMULATION ONLY** and uses one fixed template. The judge cannot put their own text in it.
+- The alert is produced by the real pipeline on **simulated cars** with a unique made-up segment `DEMO-<run_id>-E-1`. For demo runs only, the alert is auto-approved so the judge sees the second message; a real operator still approves in the dashboard, and the page says "demo auto-approve".
+- The judge's email or Telegram chat id is kept **only inside n8n**, only for one hour, and used only for that run. Show a one-line notice on the form ("used once to send you this demo message, then deleted"). Never log it. Never send it to AWS.
+- Abuse protection (the form is public): rate-limit per address (for example one run per address per 30 minutes) and overall (for example 30 runs per hour), a hidden honeypot field that must stay empty, email format check, consent checkbox, and optionally a Cloudflare Turnstile check through an HTTP Request node. The AWS API is never exposed to the page for this: the page only calls the n8n webhook, and n8n calls AWS with the token.
+- No claim that this reaches real authorities, real drivers or a telecom channel.
+
+### 20.3 Backend pieces on AWS
+
+**(a) A demo Lambda** that plays the crash scenario for one run on its own segment, in real time. Save as `lambda/demo.py`:
+
+```python
+import json
+import os
+import time
+
+import boto3
+
+iot = boto3.client("iot-data", endpoint_url=os.environ["IOT_ENDPOINT_URL"])
+
+
+def publish(seg, vid, speed):
+    iot.publish(topic=f"fogwarn/readings/{seg}", qos=0, payload=json.dumps(
+        {"segment_id": seg, "vehicle_id": vid, "speed_kmh": speed, "observed_ms": int(time.time() * 1000)}))
+
+
+def handler(event, context):
+    run = event["run_id"]
+    seg = f"DEMO-{run}-E-1"
+    cruise = [100] * 4
+    tracks = {
+        "c1": cruise + [100, 60, 20, 0, 0, 0, 0, 0],
+        "c2": cruise + [100, 100, 70, 30, 5, 0, 0, 0],
+        "c3": cruise + [100, 100, 100, 80, 40, 5, 0, 0],
+    }
+    for t in range(max(len(s) for s in tracks.values())):
+        for vid, speeds in tracks.items():
+            if t < len(speeds):
+                publish(seg, f"{run}-{vid}", speeds[t])
+        time.sleep(1)
+    return {"ok": True, "segment_id": seg}
+```
+
+Create it, give it permission to publish and to be invoked, and cap its concurrency:
+
+```bash
+cat > demo-policy.json <<EOF
+{ "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "iot:Publish",
+      "Resource": "arn:aws:iot:$REGION:$ACCOUNT_ID:topic/fogwarn/readings/DEMO-*" },
+    { "Effect": "Allow", "Action": "iot:Connect", "Resource": "*" },
+    { "Effect": "Allow", "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:$REGION:$ACCOUNT_ID:function:fogwarn-demo" }
+  ] }
+EOF
+aws iam put-role-policy --role-name fogwarn-lambda-role --policy-name fogwarn-demo-inline --policy-document file://demo-policy.json
+
+cd lambda && zip -q ../demo.zip demo.py && cd ..
+aws lambda create-function --function-name fogwarn-demo --runtime python3.12 \
+  --handler demo.handler --role $LAMBDA_ROLE_ARN --zip-file fileb://demo.zip \
+  --timeout 40 --memory-size 128 --tags project=fogwarn \
+  --environment "Variables={IOT_ENDPOINT_URL=https://$IOT_ENDPOINT}"
+aws lambda wait function-active-v2 --function-name fogwarn-demo
+aws lambda put-function-concurrency --function-name fogwarn-demo --reserved-concurrent-executions 3
+```
+
+(If your account has too little unreserved concurrency to set a reservation, skip the last line and rely on the n8n rate limits.) The three-run cap stops a flood from costing money.
+
+**(b) A new route in the API Lambda** (`lambda/api.py`). Add `import re` at the top and, before the final `return resp(404, ...)`:
+
+```python
+    if method == "POST" and path == "/demo/run":
+        run = str(body.get("run_id", ""))
+        if not re.fullmatch(r"[a-z0-9]{6,12}", run):
+            return resp(400, {"error": "bad run id"})
+        boto3.client("lambda").invoke(FunctionName="fogwarn-demo", InvocationType="Event",
+                                      Payload=json.dumps({"run_id": run}).encode())
+        return resp(202, {"run_id": run, "segment_id": f"DEMO-{run}-E-1"})
+```
+
+Update it: `cd lambda && zip -q ../api.zip api.py && cd .. && aws lambda update-function-code --function-name fogwarn-api --zip-file fileb://api.zip`.
+
+**(c) Demo auto-approve in the detector** (`lambda/detector.py`). In `raise_alert`, right after `alert_t.put_item(Item=dec(row))` and the audit line, add:
+
+```python
+    if seg.startswith("DEMO-"):
+        t2 = int(time.time() * 1000)
+        alert_t.update_item(Key={"alert_id": alert_id},
+                            UpdateExpression="SET #s = :a, decided_ms = :t, decided_by = :b",
+                            ExpressionAttributeNames={"#s": "status"},
+                            ExpressionAttributeValues={":a": "APPROVED", ":t": t2, ":b": "demo auto-approve"})
+        audit(alert_id, "auto_approved_demo", "demo-auto")
+        events.put_events(Entries=[{"EventBusName": BUS, "Source": "fogwarn.api", "DetailType": "AlertApproved",
+                                    "Detail": json.dumps({"alert_id": alert_id, "segment_id": seg,
+                                                          "by": "demo auto-approve", "simulated": True})}])
+```
+
+Update the code the same way as before. Never enable auto-approve for non-`DEMO-` segments.
+
+Check: `aws lambda invoke --function-name fogwarn-demo --cli-binary-format raw-in-base64-out --payload '{"run_id":"test0001"}' out.json` (it takes about 12 seconds), then `curl -s -H "x-demo-token: $DEMO_TOKEN" $API_URL/alerts | jq '.[0] | {segment_id, status, decided_by}'` should show a `DEMO-test0001-E-1` alert already `APPROVED` by `demo auto-approve`.
+
+### 20.4 n8n: one workflow, several triggers
+
+Static data in n8n belongs to **one workflow**, so put the judge flow and the alert delivery in the **same workflow**, called "Fogwarn live". It has these entry points (each is a trigger node):
+
+1. **Webhook** `fogwarn-judge-link` (POST): the page sends `{run_id, channel:"email", email, consent, website}` where `website` is the honeypot. Telegram users skip this and use the bot link.
+2. **Telegram Trigger** (message): fires when someone sends the bot `/start <run_id>`.
+3. **Webhook** `fogwarn-judge-run` (POST): the page sends `{run_id}` when the judge presses Simulate.
+4. **Webhook** `fogwarn-danger` (POST, secret header): the EventBridge destination for "DangerConfirmed" (from Section 13).
+5. **Webhook** `fogwarn-approved` (POST, secret header): the EventBridge destination for "AlertApproved".
+
+Keep the **control-room group message** for every event as before (judges also see the team phones if you want). The judge delivery is an extra branch.
+
+**Entry 1, register an email** (Code node, JavaScript). Output `{ok:false, code}` or `{ok:true}`:
+
+```javascript
+const sd = $getWorkflowStaticData('global');
+sd.runs = sd.runs || {};
+sd.starts = sd.starts || [];
+const now = Date.now();
+for (const k of Object.keys(sd.runs)) if (now - sd.runs[k].at > 3600e3) delete sd.runs[k];   // forget after 1 hour
+sd.starts = sd.starts.filter(t => now - t < 3600e3);
+const b = $json.body || {};
+const email = String(b.email || '').trim().toLowerCase();
+const okFormat = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+const run = String(b.run_id || '');
+if (b.website) return [{ json: { ok: false, code: 400 } }];                    // honeypot filled: a bot
+if (!b.consent || !okFormat || !/^[a-z0-9]{6,12}$/.test(run)) return [{ json: { ok: false, code: 400 } }];
+const recent = Object.values(sd.runs).some(r => r.email === email && now - r.at < 1800e3);
+if (recent || sd.starts.length >= 30) return [{ json: { ok: false, code: 429 } }];
+sd.runs[run] = { email, at: now };
+return [{ json: { ok: true } }];
+```
+
+Then **Respond to Webhook**: 200 `{"ok":true}` or the code and `{"ok":false}`. Do not echo the address back.
+
+**Entry 2, register a Telegram chat** (Telegram Trigger, then a Code node):
+
+```javascript
+const sd = $getWorkflowStaticData('global');
+sd.runs = sd.runs || {};
+const m = $json.message || {};
+const text = String(m.text || '');
+const run = (text.split(' ')[1] || '');
+if (!/^[a-z0-9]{6,12}$/.test(run) || !m.chat) return [];
+sd.runs[run] = { chat_id: m.chat.id, at: Date.now() };
+return [{ json: { chat_id: m.chat.id } }];
+```
+
+Then a Telegram node "Send Message" to `{{ $json.chat_id }}`: "Connected to the Fog Crash demo (SIMULATION ONLY). Go back to the page and press Simulate."
+
+Only one Telegram Trigger can listen per bot, and n8n sets the bot webhook itself; do not also poll the bot elsewhere.
+
+**Entry 3, start the simulation** (Code node, then HTTP Request, then Respond):
+
+```javascript
+const sd = $getWorkflowStaticData('global');
+sd.runs = sd.runs || {};
+sd.starts = sd.starts || [];
+const now = Date.now();
+const run = String(($json.body || {}).run_id || '');
+if (!sd.runs[run]) return [{ json: { ok: false, code: 404 } }];   // nobody registered for this run
+if (sd.starts.length >= 30) return [{ json: { ok: false, code: 429 } }];
+sd.starts.push(now);
+return [{ json: { ok: true, run_id: run } }];
+```
+
+IF `ok` is true: **HTTP Request** node, POST `API_URL/demo/run` (use your real API address), header `x-demo-token` from an n8n **Header Auth credential** (never typed into the node), JSON body `{"run_id":"{{ $json.run_id }}"}`. Then Respond 200 `{"ok":true,"segment_id":"DEMO-<run_id>-E-1"}`. Otherwise respond with the error code.
+
+**Entries 4 and 5, deliver to the judge.** After the existing group message, add a Code node:
+
+```javascript
+const sd = $getWorkflowStaticData('global');
+const d = ($json.body || {}).detail || {};
+const m = /^DEMO-([a-z0-9]{6,12})-E-1$/.exec(d.segment_id || '');
+const r = m && sd.runs ? sd.runs[m[1]] : null;
+if (!r) return [];                                   // not a judge run: nothing more to send
+return [{ json: { chat_id: r.chat_id || null, email: r.email || null, detail: d } }];
+```
+
+Then two branches (IF `chat_id` exists, IF `email` exists):
+- **Telegram** node to `{{ $json.chat_id }}`:
+  - danger: `SIMULATION ONLY (Fog Crash demo). Control room alert: {{ $json.detail.level }} on segment {{ $json.detail.segment_id }}. Warn drivers within about {{ $json.detail.warning_distance_m }} m before the queue. All cars here are simulated.`
+  - approved: `SIMULATION ONLY. Warning published to drivers (demo auto-approve; in a real system an operator approves). Stopped traffic ahead. Slow down now.`
+- **Send Email** node (SMTP) or **Gmail** node to `{{ $json.email }}`, subject `SIMULATION: Fog Crash demo alert`, the same text, and a footer line "You asked for this one demo message. Your address is deleted within an hour."
+
+Because the danger and approved webhooks are different entries, use two separate Telegram/Email node pairs, one for each text.
+
+### 20.5 Email sender options (check current limits first)
+
+- **n8n Gmail node (OAuth) or Send Email (SMTP) with a dedicated sender address:** quickest to set up; daily sending limits and spam-folder risk apply (check the provider's current limits); fine for a few judges.
+- **Amazon SES:** **not suitable for arbitrary judges' addresses at first.** In the SES sandbox it only sends to **verified** addresses, and production access is a request that AWS reviews (an initial answer within about 24 hours, approval not guaranteed, and it is per region). Verify your sender (ideally a domain), request production access **well before** submission if you want to use it, and send from the same region where you verified.
+- **Telegram:** recommended; no sandbox, no spam folder.
+
+### 20.6 Website contract (for the person building the page)
+
+- Generate `run_id` in the browser: 8 characters from `a-z0-9`.
+- Telegram: show the link/QR `https://t.me/<BOT>?start=<run_id>`. Email: `POST N8N_BASE/webhook/fogwarn-judge-link` with `{run_id, channel:"email", email, consent:true, website:""}` (leave `website` empty; hide it from people).
+- Button "Simulate fog crash": `POST N8N_BASE/webhook/fogwarn-judge-run` with `{run_id}`. Show "Running a simulated crash. Your alert arrives in about 20 seconds." On 404 say "Connect Telegram or enter your email first"; on 429 say "Please try again in a few minutes".
+- Show the live state: poll `GET API_URL/driver/alert?segments=DEMO-<run_id>-E-1` every 2 seconds (this endpoint needs the demo token, so for the public page add a **separate read-only route** that returns only `DEMO-` alerts without a token, or have n8n proxy it; do not put the admin token in the page).
+- The page must say: "Simulated cars and roads. Nothing here reaches real drivers or authorities."
+- The n8n webhook's allowed origin (CORS) should be your site only (the Webhook node has an "Allowed Origins" option).
+
+### 20.7 Test before you rely on it
+
+1. Telegram: open the link on your phone, press Simulate on the page, and time how long until the first message (this time is **not** the system delay, it includes the simulated cars driving for several seconds).
+2. Email: use a throw-away address; check the spam folder.
+3. Press Simulate twice quickly: the second must be refused (429).
+4. Fill the honeypot field: must be refused (400).
+5. Wait one hour: confirm the run is forgotten (a Simulate for that run returns 404).
+6. Turn off n8n: the page shows "live demo offline, watch the video", and nothing breaks.
+
+## 21. Added to the security checklist
+
+- n8n webhooks for the judge flow are public: the only protection is validation, rate limits, a fixed template and the honeypot; there is no way to send free text.
+- The demo token and the n8n header secret stay in credentials, never in the page or in git.
+- Store judges' contact data only in n8n static data for one hour. Delete it when judging ends (deactivate and clear the workflow's static data by duplicating the workflow without data, or delete the workflow).
+- Tell the judge what the address is used for, in one line, on the form.
+
+## 22. Added open items
+
+1. Free limits for the chosen n8n host, Gmail or SMTP sending, and any container platform (not verified here).
+2. Whether the n8n version you use supports the Telegram Trigger, multiple webhook triggers in one workflow and static data as described; if not, rebuild the same logic in the nearest equivalent nodes.
+3. A public read-only route for demo alerts (Section 20.6) must be added to `api.py` with a strict `DEMO-` filter before the page can poll live state.
+4. Choose the stable n8n URL and update the EventBridge destinations (Section 13.4) to it.

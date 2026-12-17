@@ -48,6 +48,7 @@ export default function Story() {
     let lastY = 0;
     let speed = 0;
     let chimed = false;
+    let speakTimer: ReturnType<typeof setTimeout> | null = null;
 
     const loop = (t: number) => {
       lenis.raf(t);
@@ -129,9 +130,16 @@ export default function Story() {
         if (p > 0.925 && !chimed && activeControl) {
           chimed = true;
           chime();
-          setTimeout(speakAlert, 900);
+          if (speakTimer) clearTimeout(speakTimer);
+          speakTimer = setTimeout(speakAlert, 900);
         }
-        if (p < 0.9) chimed = false;
+        if (p < 0.9) {
+          chimed = false;
+          if (speakTimer) {
+            clearTimeout(speakTimer);
+            speakTimer = null;
+          }
+        }
       }
       if (replay.current) {
         const showReplay = activeControl ? smooth(0.955, 0.975, p) : 0;
@@ -151,6 +159,7 @@ export default function Story() {
 
     return () => {
       cancelAnimationFrame(raf);
+      if (speakTimer) clearTimeout(speakTimer);
       lenis.destroy();
       story.scrollTo = null;
       story.listeners.delete(onReady);

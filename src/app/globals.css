@@ -560,7 +560,18 @@ html.lenis body {
     left: 1rem;
     right: 1rem;
     width: auto;
-    bottom: 4.5rem;
+    top: 4.2rem;
+    bottom: auto;
+    padding: 1rem 1.1rem;
+  }
+  .sys-title {
+    font-size: 1.3rem;
+  }
+  .cells {
+    margin: 0.75rem 0 0.65rem;
+  }
+  .cell {
+    height: 1.5rem;
   }
   .replay-btn {
     right: 1rem;

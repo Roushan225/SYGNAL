@@ -168,14 +168,13 @@ export default function HowItWorks() {
         </div>
 
         {/* Connected 7-step flow diagram */}
-        <div className="how-flow" role="list" aria-label="SYGNAL 7-step system architecture flow">
+        <div className="how-flow" role="group" aria-label="SYGNAL 7-step system architecture flow">
           {FLOW_STEPS.map((item, idx) => {
             const isSelected = idx === activeIdx;
             return (
               <button
                 key={item.step}
                 type="button"
-                role="listitem"
                 onClick={() => setActiveIdx(idx)}
                 aria-pressed={isSelected}
                 className={`how-node ${isSelected ? "is-active" : ""}`}

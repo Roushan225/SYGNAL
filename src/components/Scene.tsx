@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { createContext, Suspense, useContext, useEffect, useMemo, useRef, type ComponentRef } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Line, useGLTF, useTexture } from "@react-three/drei";
 import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
@@ -53,10 +53,15 @@ function useRoadTexture() {
     const g = c.getContext("2d")!;
     g.fillStyle = "#3a3e43";
     g.fillRect(0, 0, 1024, 1024);
+    let seed = 42;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
     for (let i = 0; i < 60000; i++) {
-      const v = 40 + Math.random() * 38;
-      g.fillStyle = `rgba(${v},${v + 2},${v + 5},${0.25 + Math.random() * 0.4})`;
-      g.fillRect(Math.random() * 1024, Math.random() * 1024, 1 + Math.random() * 2, 1 + Math.random() * 2);
+      const v = 40 + rnd() * 38;
+      g.fillStyle = `rgba(${v},${v + 2},${v + 5},${0.25 + rnd() * 0.4})`;
+      g.fillRect(rnd() * 1024, rnd() * 1024, 1 + rnd() * 2, 1 + rnd() * 2);
     }
     // darker tyre tracks and a few patches
     for (const x of [0.18, 0.5, 0.82]) {
@@ -83,20 +88,26 @@ function useRoadTexture() {
   }, []);
 }
 
+const GlowTexContext = createContext<THREE.CanvasTexture | null>(null);
+
+function createGlowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.18, "rgba(255,255,255,0.55)");
+  grad.addColorStop(0.5, "rgba(255,255,255,0.12)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 function useGlowTexture() {
-  return useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 128;
-    const g = c.getContext("2d")!;
-    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grad.addColorStop(0, "rgba(255,255,255,1)");
-    grad.addColorStop(0.18, "rgba(255,255,255,0.55)");
-    grad.addColorStop(0.5, "rgba(255,255,255,0.12)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
-  }, []);
+  const ctx = useContext(GlowTexContext);
+  const fallback = useMemo(() => (ctx ? null : createGlowTexture()), [ctx]);
+  return ctx ?? fallback!;
 }
 
 /* ---------------------------------------------------------------------- road */
@@ -104,6 +115,7 @@ function useGlowTexture() {
 function Road() {
   const tex = useRoadTexture();
   useFrame(() => {
+    // eslint-disable-next-line react-hooks/immutability
     tex.offset.y = story.travel / 10 / 1; // 1 texture period = 10 m
   });
   return (
@@ -250,9 +262,13 @@ function useTreeParts() {
   );
 }
 
-function SideSet() {
-  const data = useMemo(buildSide, []);
-  const parts = useTreeParts();
+function SideSet({
+  data,
+  parts,
+}: {
+  data: ReturnType<typeof buildSide>;
+  parts: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }[];
+}) {
   return (
     <>
       <Inst mats={data.poles}>
@@ -275,6 +291,8 @@ function SideSet() {
 }
 
 function RoadSides() {
+  const data = useMemo(() => buildSide(), []);
+  const parts = useTreeParts();
   const a = useRef<THREE.Group>(null);
   const b = useRef<THREE.Group>(null);
   useFrame(() => {
@@ -285,10 +303,10 @@ function RoadSides() {
   return (
     <>
       <group ref={a}>
-        <SideSet />
+        <SideSet data={data} parts={parts} />
       </group>
       <group ref={b}>
-        <SideSet />
+        <SideSet data={data} parts={parts} />
       </group>
     </>
   );
@@ -339,17 +357,16 @@ const GLASS = new THREE.MeshPhysicalMaterial({ color: "#10161b", metalness: 0.2,
 function Hero() {
   const gltf = useGLTF("/models/ferrari.glb");
   const shadow = useTexture("/models/ferrari_ao.png");
-  const wheels = useRef<THREE.Object3D[]>([]);
   const last = useRef(0);
   const prep = useMemo(() => {
-    wheels.current = [];
+    const wheelNodes: THREE.Object3D[] = [];
     const p = prepare(gltf.scene.children[0] ?? gltf.scene, 4.5, (c) => {
       c.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (o.name === "body") mesh.material = BODY;
         if (["rim_fl", "rim_fr", "rim_rl", "rim_rr", "trim"].includes(o.name)) mesh.material = DETAILS;
         if (o.name === "glass") mesh.material = GLASS;
-        if (o.name.startsWith("wheel_")) wheels.current.push(o);
+        if (o.name.startsWith("wheel_")) wheelNodes.push(o);
       });
       const sh = new THREE.Mesh(
         new THREE.PlaneGeometry(0.655 * 4, 1.3 * 4),
@@ -360,7 +377,7 @@ function Hero() {
       sh.renderOrder = 2;
       c.add(sh);
     });
-    return p;
+    return { ...p, wheelNodes };
   }, [gltf, shadow]);
 
   useEffect(() => setReady(), []);
@@ -369,7 +386,7 @@ function Hero() {
   useFrame(() => {
     const d = story.travel - last.current;
     last.current = story.travel;
-    wheels.current.forEach((w) => (w.rotation.x -= d / 0.33));
+    prep.wheelNodes.forEach((w) => (w.rotation.x -= d / 0.33));
     grp.current?.scale.setScalar(story.carScale);
   });
 
@@ -573,7 +590,7 @@ const TOP_D = new THREE.Vector3();
 const TOP_E = new THREE.Vector3();
 
 function Link({ from, to, color, a, b, speedDot = 0.5, width = 1.4, strength = 0.6, fade }: { from: () => THREE.Vector3; to: () => THREE.Vector3; color: string; a: number; b: number; speedDot?: number; width?: number; strength?: number; fade?: [number, number, number] }) {
-  const line = useRef<any>(null);
+  const line = useRef<ComponentRef<typeof Line>>(null);
   const dot = useRef<THREE.Sprite>(null);
   const tex = useGlowTexture();
   const pts = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(1, 1, 1)], []);
@@ -818,9 +835,9 @@ function Lights() {
 /* ----------------------------------------------------------- camera and fog */
 
 function Rig() {
-  const { camera, scene } = useThree();
   const look = useMemo(() => new THREE.Vector3(), []);
-  useFrame((_, dt) => {
+  useFrame((state, dt) => {
+    const { camera, scene, size } = state;
     // smooth the scroll value so the shot glides and never jerks
     const k = 1 - Math.exp(-dt * 6);
     story.p += (warp(story.target) - story.p) * k;
@@ -834,12 +851,15 @@ function Rig() {
     story.lift = l;
     story.carScale = 1 + 0.6 * l; // a little larger from above; any more and neighbouring lanes overlap
 
+    // On narrow portrait screens, gently pull the overview camera higher/wider so both hero car and crash stay framed.
+    const aspect = size.width / Math.max(1, size.height);
+    const narrow = Math.max(0, 1.15 - aspect);
     const px = lerp(4.2, 0, a), py = lerp(3.4, 1.7, a), pz = lerp(15, 6.6, a);
     const bob = Math.sin(story.travel * 1.3) * 0.012 * (1 - l) * smooth(0.18, 0.26, p);
-    camera.position.set(lerp(px, -34, l), lerp(py, 104, l) + bob, lerp(pz, 70, l));
+    camera.position.set(lerp(px, -34 - narrow * 16, l), lerp(py, 104 + narrow * 42, l) + bob, lerp(pz, 70 + narrow * 24, l));
     look.set(lerp(lerp(0.4, 0, a), 8, l), lerp(lerp(1.2, 1.1, a), 0, l), lerp(lerp(-4, -14, a), -75, l));
     camera.lookAt(look);
-    (camera as THREE.PerspectiveCamera).fov = lerp(lerp(34, 46, a), 56, l);
+    (camera as THREE.PerspectiveCamera).fov = lerp(lerp(34, 46, a), 56 + narrow * 10, l);
     camera.updateProjectionMatrix();
 
     const fog = scene.fog as THREE.FogExp2;
@@ -849,8 +869,9 @@ function Rig() {
 }
 
 function Content() {
+  const glowTex = useMemo(() => createGlowTexture(), []);
   return (
-    <>
+    <GlowTexContext.Provider value={glowTex}>
       <color attach="background" args={[FOG.getStyle()]} />
       <fogExp2 attach="fog" args={[FOG.getHex(), 0.016]} />
       <Lights />
@@ -871,7 +892,7 @@ function Content() {
       <DataCenter />
       <Signals />
       <Rig />
-    </>
+    </GlowTexContext.Provider>
   );
 }
 

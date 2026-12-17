@@ -1,109 +1,160 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import gsap from "gsap";
 
-// First screen: names Veil and says what it is. The road picture sits under fog that clears where the pointer is,
-// the same way a driver only sees what is close. With no pointer the clearing drifts along the road by itself.
+const LINKS = [
+  { label: "Problem", id: "problem" },
+  { label: "How it works", id: "how" },
+  { label: "Demo", id: "story" },
+  { label: "Team", id: "team" },
+];
+
+const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+
+// The product shown plainly: a top-down road, a stopped car ahead, a car approaching, and the warning that reaches it.
+function Visual() {
+  return (
+    <div className="viz" role="img" aria-label="Simulated: a car approaches stopped traffic in fog, a phone warning arrives and the car brakes in time.">
+      <svg viewBox="0 0 560 700" preserveAspectRatio="xMidYMid meet" aria-hidden>
+        <rect x="-400" y="-600" width="1360" height="1900" fill="#0b1d33" />
+        <rect x="120" y="-600" width="320" height="1900" fill="#112a49" />
+        {[0, 1].map((i) => (
+          <line key={i} x1={226 + i * 108} x2={226 + i * 108} y1="-600" y2="1300" stroke="#e8eef6" strokeOpacity="0.22" strokeWidth="2" strokeDasharray="22 26" className="dash" />
+        ))}
+        {/* tower */}
+        <g transform="translate(500 210)" stroke="#e8eef6" strokeWidth="2.5" fill="none" strokeLinecap="round">
+          <path d="M0 0 L-16 78 M0 0 L16 78 M-9 40 L9 40 M-13 60 L13 60" />
+          <circle className="ping" cx="0" cy="-8" r="6" stroke="#6ea0ff" />
+          <circle className="ping p2" cx="0" cy="-8" r="6" stroke="#6ea0ff" />
+        </g>
+        {/* stopped traffic */}
+        <g>
+          <g transform="translate(258 96)">
+            <rect width="44" height="84" rx="10" fill="#e8eef6" />
+            <rect x="5" y="74" width="9" height="5" rx="2" className="hz" fill="#6ea0ff" />
+            <rect x="30" y="74" width="9" height="5" rx="2" className="hz" fill="#6ea0ff" />
+          </g>
+          <g transform="translate(366 150)">
+            <rect width="44" height="84" rx="10" fill="#c3cfde" />
+            <rect x="5" y="74" width="9" height="5" rx="2" className="hz" fill="#6ea0ff" />
+            <rect x="30" y="74" width="9" height="5" rx="2" className="hz" fill="#6ea0ff" />
+          </g>
+        </g>
+        {/* the warning, tower to the approaching car */}
+        <line id="warn" x1="500" y1="205" x2="302" y2="470" stroke="#6ea0ff" strokeWidth="2.5" strokeDasharray="6 8" strokeLinecap="round" />
+        {/* approaching car */}
+        <g id="car" transform="translate(258 900)">
+          <rect width="44" height="84" rx="10" fill="#ffffff" />
+          <rect id="tl1" x="5" y="74" width="9" height="5" rx="2" fill="#9fb2c8" />
+          <rect id="tl2" x="30" y="74" width="9" height="5" rx="2" fill="#9fb2c8" />
+        </g>
+      </svg>
+      <div className="alert" id="alert">
+        <div className="alert-top">
+          <span>Message</span>
+          <span>now</span>
+        </div>
+        <p className="alert-title">Stopped traffic ahead</p>
+        <p className="alert-body">This highway, northbound, about 500 m ahead. Slow down now.</p>
+        <p className="alert-note">Simulated alert · no app installed</p>
+      </div>
+    </div>
+  );
+}
+
 export default function Hero() {
-  const pic = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const el = pic.current;
+    const el = root.current;
     if (!el) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let raf = 0;
-    let lastMove = -1e9;
-    let tx = 0.5, ty = 0.7; // target clearing, as a fraction of the picture
-    let x = tx, y = ty;
+    const mm = gsap.matchMedia();
 
-    const onMove = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect();
-      tx = (e.clientX - r.left) / r.width;
-      ty = (e.clientY - r.top) / r.height;
-      lastMove = performance.now();
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      const q = (s: string) => el.querySelector(s) as Element;
+      // entrance: headline words rise out of a mask, then the rest follows
+      const intro = gsap.timeline({ defaults: { ease: "expo.out" } });
+      intro
+        .from(".nav > *", { opacity: 0, y: -12, duration: 0.8, stagger: 0.06 }, 0)
+        .from(".word > span", { yPercent: 110, duration: 1.1, stagger: 0.09 }, 0.1)
+        .from(".hero-lede", { opacity: 0, y: 22, duration: 0.9 }, 0.55)
+        .from(".hero-cta > *", { opacity: 0, y: 18, duration: 0.8, stagger: 0.08 }, 0.7)
+        .from(".viz", { clipPath: "inset(100% 0% 0% 0%)", duration: 1.3, ease: "expo.inOut" }, 0.15)
+        .from(".viz svg", { scale: 1.12, duration: 1.8 }, 0.15);
 
-    const loop = (t: number) => {
-      if (t - lastMove > 2500) {
-        // idle: the clearing travels up and down the road, so the stopped car is found
-        const k = (Math.sin(t / 2600) + 1) / 2;
-        tx = 0.5 + Math.sin(t / 3900) * 0.06;
-        ty = 0.78 - k * 0.38;
-      }
-      x += (tx - x) * 0.08;
-      y += (ty - y) * 0.08;
-      el.style.setProperty("--x", `${(x * 100).toFixed(2)}%`);
-      el.style.setProperty("--y", `${(y * 100).toFixed(2)}%`);
-      if (!reduce) raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    if (reduce) {
-      el.style.setProperty("--x", "50%");
-      el.style.setProperty("--y", "42%");
-    }
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("pointermove", onMove);
-    };
+      // the product loop: the car approaches, the warning arrives, the car brakes in time
+      const car = q("#car");
+      const warn = q("#warn") as SVGLineElement;
+      const alert = q("#alert");
+      const len = 330;
+      gsap.set(alert, { opacity: 0, y: 24 });
+      gsap.set(warn, { strokeDasharray: "6 8", opacity: 0 });
+      const loop = gsap.timeline({ repeat: -1, repeatDelay: 0.6, delay: 1.4 });
+      loop
+        .set(car, { y: 900 })
+        .set(["#tl1", "#tl2"], { attr: { fill: "#9fb2c8" } })
+        .to(car, { y: 430, duration: 3, ease: "none" })
+        .to(warn, { opacity: 1, duration: 0.3 }, 1.5)
+        .fromTo(warn, { strokeDashoffset: 0 }, { strokeDashoffset: -140, duration: 1.4, ease: "none" }, 1.5)
+        .to(alert, { opacity: 1, y: 0, duration: 0.7, ease: "back.out(1.5)" }, 2.1)
+        .to(["#tl1", "#tl2"], { attr: { fill: "#ff6b57" }, duration: 0.15 }, 2.9)
+        .to(car, { y: 300, duration: 1.5, ease: "power3.out" }, 2.9)
+        .to(warn, { opacity: 0, duration: 0.4 }, 3.6)
+        .to({}, { duration: 2.2 })
+        .to([alert, car], { opacity: 0, duration: 0.5 })
+        .set(car, { opacity: 1 })
+        .set(alert, { y: 24 });
+      void len;
+    });
+
+    return () => mm.revert();
   }, []);
 
-  const goDown = () => document.getElementById("story")?.scrollIntoView({ behavior: "smooth" });
-
   return (
-    <section className="hero" aria-labelledby="hero-title">
-      <div className="hero-copy">
-        <p className="hero-lede rise" style={{ ["--d" as string]: "0.15s" }}>
-          A warning that reaches the drivers behind a stopped car in fog, with no app to install.
-        </p>
-        <button className="hero-go rise" style={{ ["--d" as string]: "0.3s" }} onClick={goDown}>
-          See it happen
-        </button>
-        <h1 id="hero-title" className="hero-title rise" style={{ ["--d" as string]: "0s" }}>
+    <header ref={root} className="hero">
+      <nav className="nav" aria-label="Main">
+        <a className="brand" href="#" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
           Veil
-        </h1>
-        <p className="hero-by rise" style={{ ["--d" as string]: "0.45s" }}>
-          By Dev Chalana · Simulated demo
-        </p>
-      </div>
+        </a>
+        <ul>
+          {LINKS.map((l) => (
+            <li key={l.id}>
+              <a href={`#${l.id}`} onClick={(e) => { e.preventDefault(); go(l.id); }}>
+                {l.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <button className="btn" onClick={() => go("story")}>
+          Watch the demo
+        </button>
+      </nav>
 
-      <div ref={pic} className="hero-pic rise" style={{ ["--d" as string]: "0.2s" }} role="img" aria-label="A foggy highway at dawn. Three cars ahead, the furthest one stopped with its hazard lights on.">
-        <svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" aria-hidden>
-          <rect width="600" height="800" fill="#cfd8de" />
-          <rect width="600" height="330" fill="#dbe3e8" />
-          {/* verges and road */}
-          <polygon points="0,800 0,330 600,330 600,800" fill="#9fb0a4" />
-          <polygon points="40,800 262,330 338,330 560,800" fill="#56626b" />
-          <polygon points="262,330 338,330 340,330 260,330" fill="#56626b" />
-          {/* lane dashes */}
-          {[0, 1, 2, 3, 4, 5].map((i) => {
-            const t0 = i / 6, t1 = t0 + 0.07;
-            const y0 = 800 - t0 * 470, y1 = 800 - t1 * 470;
-            const w0 = 2 + (1 - t0) * 7, w1 = 2 + (1 - t1) * 7;
-            return <polygon key={i} points={`${300 - w0},${y0} ${300 + w0},${y0} ${300 + w1},${y1} ${300 - w1},${y1}`} fill="#eef1f3" opacity={0.85 - t0 * 0.5} />;
-          })}
-          {/* car near */}
-          <g>
-            <rect x="215" y="585" width="170" height="82" rx="14" fill="#2b3238" />
-            <rect x="238" y="600" width="124" height="24" rx="8" fill="#3d464e" />
-            <rect x="224" y="636" width="36" height="14" rx="5" fill="#e0432b" />
-            <rect x="340" y="636" width="36" height="14" rx="5" fill="#e0432b" />
-          </g>
-          {/* car middle */}
-          <g>
-            <rect x="262" y="470" width="76" height="40" rx="8" fill="#39424a" />
-            <rect x="268" y="487" width="17" height="8" rx="3" fill="#e0432b" />
-            <rect x="315" y="487" width="17" height="8" rx="3" fill="#e0432b" />
-          </g>
-          {/* car far, stopped, hazards on */}
-          <g>
-            <rect x="282" y="372" width="36" height="20" rx="5" fill="#46515a" />
-            <rect x="284" y="381" width="9" height="5" rx="2" className="hz" fill="#f0a02b" />
-            <rect x="307" y="381" width="9" height="5" rx="2" className="hz" fill="#f0a02b" />
-          </g>
-        </svg>
-        <div className="hero-fog" aria-hidden />
+      <div className="hero-main">
+        <div className="hero-copy">
+          <h1 className="hero-title">
+            {["Warn", "the", "cars", "behind."].map((w) => (
+              <span className="word" key={w}>
+                <span>{w}</span>
+              </span>
+            ))}
+          </h1>
+          <p className="hero-lede">
+            Veil detects traffic that has suddenly stopped in fog and sends a warning to every phone on the road behind it. No app to install.
+          </p>
+          <div className="hero-cta">
+            <button className="btn btn-lg" onClick={() => go("story")}>
+              Watch the demo
+              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
+                <path d="M3 9h11M10 4.5 14.5 9 10 13.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <span className="by">By Dev Chalana · Simulated demo</span>
+          </div>
+        </div>
+        <Visual />
       </div>
-    </section>
+    </header>
   );
 }

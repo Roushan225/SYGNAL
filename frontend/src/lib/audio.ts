@@ -48,6 +48,9 @@ export async function toggleSound(): Promise<boolean> {
   }
   if (ctx.state === "suspended") await ctx.resume();
   on = !on;
+  if (!on && typeof speechSynthesis !== "undefined") {
+    speechSynthesis.cancel();
+  }
   master!.gain.cancelScheduledValues(ctx.currentTime);
   master!.gain.linearRampToValueAtTime(on ? 0.5 : 0, ctx.currentTime + 0.6);
   return on;

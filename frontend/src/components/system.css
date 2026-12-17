@@ -1,0 +1,118 @@
+.sd {
+  --sd-ground: #f7f5f1; --sd-ink: #15120f; --sd-red: #e10600; --sd-red-deep: #a30500; --sd-pad: clamp(1.25rem, 3vw, 3rem);
+  position: relative; z-index: 11; background: var(--sd-ground); color: var(--sd-ink);
+  padding: clamp(3rem, 6vw, 6rem) var(--sd-pad) clamp(4rem, 7vw, 7rem);
+}
+.sd-head { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(2rem, 5vw, 6rem); align-items: end; margin-bottom: clamp(3rem, 6vw, 6rem); }
+.sd-title { margin: 0; font-weight: 700; font-size: clamp(3rem, 7.2vw, 8.6rem); line-height: 0.92; letter-spacing: -0.045em; }
+.sd-lede { margin: 0; max-width: 30rem; justify-self: end; font-size: clamp(1.1rem, 1.4vw, 1.35rem); line-height: 1.55; }
+
+.sd-flow-list { list-style: none; margin: 0; padding: 0; }
+.sd-stage {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 5rem); align-items: center;
+  padding: clamp(1.4rem, 3vw, 2.6rem) 0 clamp(1.4rem, 3vw, 2.6rem) clamp(3rem, 5vw, 5.5rem);
+}
+/* the rail: a node per stage and a red line that draws to the next one */
+.sd-node { position: absolute; left: 0; top: clamp(2.4rem, 4vw, 3.6rem); width: 26px; height: 26px; border-radius: 50%; background: var(--sd-red); z-index: 2; }
+.sd-seg { position: absolute; left: 11px; top: calc(clamp(2.4rem, 4vw, 3.6rem) + 13px); bottom: calc(-1 * clamp(2.4rem, 4vw, 3.6rem) - 13px); width: 4px; background: var(--sd-red); border-radius: 2px; transform-origin: top; z-index: 1; }
+.sd-stage:last-child .sd-seg { display: none; }
+.sd-seg i { position: absolute; left: -3px; top: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--sd-ink); opacity: 0; }
+
+.sd-copy { min-width: 0; }
+.sd-stage-title { margin: 0 0 0.8rem; font-weight: 700; font-size: clamp(2rem, 3.6vw, 3.8rem); line-height: 1; letter-spacing: -0.035em; }
+.sd-text { margin: 0; max-width: 36rem; font-size: clamp(1.05rem, 1.25vw, 1.2rem); line-height: 1.55; }
+.sd-text code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background: #ebe7df; padding: 0.1em 0.4em; border-radius: 4px; }
+.sd-facts { margin: 1.4rem 0 0; display: grid; gap: 0.35rem; max-width: 38rem; }
+.sd-facts div { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr); gap: 1rem; padding: 0.6rem 0.9rem; background: #fff; border-radius: 10px; }
+.sd-facts dt { font-weight: 700; }
+.sd-facts dd { margin: 0; line-height: 1.45; }
+.sd-facts .sd-app { background: var(--sd-ink); color: #fff; }
+.sd-facts .sd-app dt { color: #ff6a5f; }
+
+.sd-scene { background: var(--sd-ink); border-radius: 18px; overflow: hidden; aspect-ratio: 360 / 210; }
+.sd-scene svg { display: block; width: 100%; height: 100%; }
+.sd-note { margin: clamp(2rem, 4vw, 4rem) 0 0 clamp(3rem, 5vw, 5.5rem); max-width: 46rem; font-size: 1rem; line-height: 1.55; }
+
+/* scene motion: runs only while a stage is on screen */
+.sd-scene * { animation-play-state: paused; }
+.sd-stage.live .sd-scene * { animation-play-state: running; }
+.sd-scene [class*="sd-"] { transform-box: fill-box; transform-origin: center; }
+@keyframes sd-drive { from { transform: translateX(-60px); } to { transform: translateX(210px); } }
+.sd-drive { animation: sd-drive 5s linear infinite; }
+.sd-d2 { animation-duration: 6.5s; animation-delay: -2s; }
+@keyframes sd-ping { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(3.4); opacity: 0; } }
+.sd-ping circle { animation: sd-ping 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.sd-ping2 circle { animation-delay: -0.8s; }
+@keyframes sd-haz { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
+.sd-haz { animation: sd-haz 1.1s steps(1) infinite; }
+@keyframes sd-wave { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(4); opacity: 0; } }
+.sd-wave { animation: sd-wave 2.2s ease-out infinite; }
+.sd-wave2 { animation-delay: -1.1s; }
+@keyframes sd-pk { 0% { transform: translateX(0); opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(166px); opacity: 0; } }
+.sd-pk { animation: sd-pk 2.6s ease-in infinite; }
+.sd-pk2 { animation-delay: 0.85s; }
+.sd-pk3 { animation-delay: 1.7s; }
+@keyframes sd-flow { to { stroke-dashoffset: -24; } }
+.sd-flow { animation: sd-flow 1.2s linear infinite; }
+@keyframes sd-snap { 0%, 20% { transform: translateY(var(--dy)); } 55%, 100% { transform: translateY(0); } }
+.sd-snap { animation: sd-snap 3.2s ease-in-out infinite alternate; }
+.sd-s0 { --dy: -14px; } .sd-s1 { --dy: 16px; animation-delay: 0.2s; } .sd-s2 { --dy: -10px; animation-delay: 0.4s; } .sd-s3 { --dy: 14px; animation-delay: 0.6s; } .sd-s4 { --dy: -16px; animation-delay: 0.8s; }
+@keyframes sd-conf { 0% { transform: scaleX(0.15); } 70%, 100% { transform: scaleX(1); } }
+.sd-conf { transform-origin: left center !important; animation: sd-conf 3.2s ease-in-out infinite alternate; }
+.sd-st { fill: #f7f5f1; }
+@keyframes sd-s1 { 0%, 30% { fill: #e10600; } 34%, 100% { fill: #f7f5f1; } }
+@keyframes sd-s2 { 0%, 30% { fill: #f7f5f1; } 34%, 64% { fill: #e10600; } 68%, 100% { fill: #f7f5f1; } }
+@keyframes sd-s3 { 0%, 64% { fill: #f7f5f1; } 68%, 96% { fill: #e10600; } 100% { fill: #f7f5f1; } }
+.sd-st1 { animation: sd-s1 6s linear infinite; } .sd-st2 { animation: sd-s2 6s linear infinite; } .sd-st3 { animation: sd-s3 6s linear infinite; }
+@keyframes sd-sl { 0%, 28% { opacity: 0.25; } 40%, 100% { opacity: 1; } }
+.sd-slow { animation: sd-sl 6s linear infinite; }
+.sd-sl1 { animation-delay: 0.7s; } .sd-sl2 { animation-delay: 1.4s; }
+@keyframes sd-row { 0%, 10% { transform: scaleX(0); opacity: 0; } 30%, 90% { transform: scaleX(1); opacity: 1; } 100% { opacity: 0; } }
+.sd-row { transform-origin: left center !important; animation: sd-row 4s ease-out infinite; }
+.sd-r2 { animation-delay: 0.6s; } .sd-r3 { animation-delay: 1.2s; }
+@keyframes sd-bolt { 0%, 55%, 100% { transform: scale(1); } 65% { transform: scale(1.18); } 75% { transform: scale(1); } }
+.sd-bolt { animation: sd-bolt 4s ease-in-out infinite; }
+@keyframes sd-phone { 0%, 100% { transform: translate(286px, 104px); } 50% { transform: translate(286px, 98px); } }
+.sd-phone { animation: sd-phone 2.4s ease-in-out infinite; transform-box: view-box !important; transform-origin: 0 0 !important; }
+
+/* entrance: hidden only once script is running, so the content never depends on it */
+.sd.js .sd-head, .sd.js .sd-copy, .sd.js .sd-scene { opacity: 0; transform: translateY(36px); transition: opacity 0.9s cubic-bezier(.16,1,.3,1), transform 0.9s cubic-bezier(.16,1,.3,1); }
+.sd.js .sd-scene { transform: translateY(36px) scale(0.97); transition-delay: 0.12s; }
+.sd.js .sd-node { transform: scale(0); transition: transform 0.5s cubic-bezier(.34,1.56,.64,1); }
+.sd.js .sd-seg { transform: scaleY(0); transition: transform 1.1s cubic-bezier(.65,0,.35,1) 0.3s; }
+.sd.js .sd-head.in, .sd.js .sd-stage.in .sd-copy, .sd.js .sd-stage.in .sd-scene { opacity: 1; transform: none; }
+.sd.js .sd-stage.in .sd-node { transform: scale(1); }
+.sd.js .sd-stage.in .sd-seg { transform: scaleY(1); }
+@keyframes sd-run { 0% { top: 0; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: calc(100% - 10px); opacity: 0; } }
+.sd.js .sd-stage.in.live .sd-seg i { animation: sd-run 2.6s ease-in-out 1.4s infinite; }
+
+@keyframes sd-piece { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.sd-piece { animation: sd-piece 4s ease-in-out infinite; }
+.sd-pc1 { animation-delay: 0.3s; } .sd-pc2 { animation-delay: 0.6s; } .sd-pc3 { animation-delay: 0.9s; } .sd-pc4 { animation-delay: 1.2s; } .sd-pc5 { animation-delay: 1.5s; } .sd-pc6 { animation-delay: 1.8s; } .sd-pc7 { animation-delay: 2.1s; }
+@keyframes sd-bar { 0%, 15% { transform: scaleY(1.5); } 45%, 100% { transform: scaleY(1); } }
+.sd-bar { transform-origin: bottom center !important; animation: sd-bar 3.6s cubic-bezier(.6,0,.2,1) infinite alternate; }
+.sd-b0, .sd-b1, .sd-b2 { animation: none; } .sd-b7 { animation-delay: 0.1s; } .sd-b8 { animation-delay: 0.2s; } .sd-b9 { animation-delay: 0.3s; }
+.sd-pill { fill: #f7f5f1; }
+@keyframes sd-pp0 { 0%, 22% { fill: #e10600; } 26%, 100% { fill: #f7f5f1; } }
+@keyframes sd-pp1 { 0%, 24% { fill: #f7f5f1; } 28%, 47% { fill: #e10600; } 51%, 100% { fill: #f7f5f1; } }
+@keyframes sd-pp2 { 0%, 49% { fill: #f7f5f1; } 53%, 72% { fill: #e10600; } 76%, 100% { fill: #f7f5f1; } }
+@keyframes sd-pp3 { 0%, 74% { fill: #f7f5f1; } 78%, 96% { fill: #e10600; } 100% { fill: #f7f5f1; } }
+.sd-p0 { animation: sd-pp0 8s linear infinite; } .sd-p1 { animation: sd-pp1 8s linear infinite; } .sd-p2 { animation: sd-pp2 8s linear infinite; } .sd-p3 { animation: sd-pp3 8s linear infinite; }
+@keyframes sd-lv { 0%, 20% { opacity: 0.3; } 35%, 100% { opacity: 1; } }
+.sd-lv { animation: sd-lv 8s ease-in-out infinite; } .sd-l1 { animation-delay: 1.2s; } .sd-l2 { animation-delay: 2.4s; }
+@keyframes sd-dist { 0%, 8% { transform: scaleX(0); } 30%, 92% { transform: scaleX(1); } 100% { transform: scaleX(1); opacity: 0.4; } }
+.sd-dist { transform-origin: left center !important; animation: sd-dist 5.5s ease-out infinite; } .sd-db { animation-delay: 0.6s; } .sd-dc { animation-delay: 1.2s; }
+
+@media (max-width: 900px) {
+  .sd-head { grid-template-columns: 1fr; }
+  .sd-lede { justify-self: start; }
+  .sd-stage { grid-template-columns: 1fr; gap: 1.2rem; padding-left: 2.6rem; }
+  .sd-node { width: 22px; height: 22px; top: 1.9rem; }
+  .sd-seg { left: 9px; top: calc(1.9rem + 11px); bottom: calc(-1.9rem - 11px); }
+  .sd-facts div { grid-template-columns: 5.2rem minmax(0, 1fr); }
+  .sd-note { margin-left: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-scene * { animation: none !important; }
+}

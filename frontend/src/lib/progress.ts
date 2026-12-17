@@ -9,7 +9,21 @@ export const story = {
   labels: {} as Record<string, { x: number; y: number; z: number }>, // screen positions of 3D labels, 0..1
   ready: false, // hero car loaded
   listeners: new Set<() => void>(),
+  scrollTo: null as ((target: string | number) => void) | null,
 };
+
+export function navigateTo(target: string | number) {
+  if (story.scrollTo) {
+    story.scrollTo(target);
+    return;
+  }
+  if (typeof target === "number") {
+    window.scrollTo({ top: target, behavior: "smooth" });
+  } else {
+    const el = document.querySelector(target);
+    el?.scrollIntoView({ behavior: "smooth" });
+  }
+}
 
 export function smooth(a: number, b: number, x: number) {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));

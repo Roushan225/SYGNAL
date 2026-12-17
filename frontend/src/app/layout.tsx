@@ -6,8 +6,8 @@ const sans = Geist({ variable: "--font-sans", subsets: ["latin"] });
 const display = Instrument_Serif({ variable: "--font-display", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: "Veil: warning for stopped traffic in fog",
-  description: "A fog crash early warning that reaches drivers without an app. Simulated demo.",
+  title: "SYGNAL: early warning for stopped traffic in fog",
+  description: "A fog-crash early-warning system that warns approaching drivers behind stopped traffic without an app. Simulated demo.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

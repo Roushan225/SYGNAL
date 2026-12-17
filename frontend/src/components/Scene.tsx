@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Component, createContext, Suspense, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Line, useGLTF, useTexture } from "@react-three/drei";
 import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
@@ -53,10 +53,15 @@ function useRoadTexture() {
     const g = c.getContext("2d")!;
     g.fillStyle = "#3a3e43";
     g.fillRect(0, 0, 1024, 1024);
+    let seed = 42;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
     for (let i = 0; i < 60000; i++) {
-      const v = 40 + Math.random() * 38;
-      g.fillStyle = `rgba(${v},${v + 2},${v + 5},${0.25 + Math.random() * 0.4})`;
-      g.fillRect(Math.random() * 1024, Math.random() * 1024, 1 + Math.random() * 2, 1 + Math.random() * 2);
+      const v = 40 + rnd() * 38;
+      g.fillStyle = `rgba(${v},${v + 2},${v + 5},${0.25 + rnd() * 0.4})`;
+      g.fillRect(rnd() * 1024, rnd() * 1024, 1 + rnd() * 2, 1 + rnd() * 2);
     }
     // darker tyre tracks and a few patches
     for (const x of [0.18, 0.5, 0.82]) {
@@ -83,20 +88,26 @@ function useRoadTexture() {
   }, []);
 }
 
+const GlowTexContext = createContext<THREE.CanvasTexture | null>(null);
+
+function createGlowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.18, "rgba(255,255,255,0.55)");
+  grad.addColorStop(0.5, "rgba(255,255,255,0.12)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 function useGlowTexture() {
-  return useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 128;
-    const g = c.getContext("2d")!;
-    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grad.addColorStop(0, "rgba(255,255,255,1)");
-    grad.addColorStop(0.18, "rgba(255,255,255,0.55)");
-    grad.addColorStop(0.5, "rgba(255,255,255,0.12)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
-  }, []);
+  const ctx = useContext(GlowTexContext);
+  const fallback = useMemo(() => (ctx ? null : createGlowTexture()), [ctx]);
+  return ctx ?? fallback!;
 }
 
 /* ---------------------------------------------------------------------- road */
@@ -104,6 +115,7 @@ function useGlowTexture() {
 function Road() {
   const tex = useRoadTexture();
   useFrame(() => {
+    // eslint-disable-next-line react-hooks/immutability
     tex.offset.y = story.travel / 10 / 1; // 1 texture period = 10 m
   });
   return (
@@ -250,9 +262,13 @@ function useTreeParts() {
   );
 }
 
-function SideSet() {
-  const data = useMemo(buildSide, []);
-  const parts = useTreeParts();
+function SideSet({
+  data,
+  parts,
+}: {
+  data: ReturnType<typeof buildSide>;
+  parts: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }[];
+}) {
   return (
     <>
       <Inst mats={data.poles}>
@@ -275,6 +291,8 @@ function SideSet() {
 }
 
 function RoadSides() {
+  const data = useMemo(() => buildSide(), []);
+  const parts = useTreeParts();
   const a = useRef<THREE.Group>(null);
   const b = useRef<THREE.Group>(null);
   useFrame(() => {
@@ -285,10 +303,10 @@ function RoadSides() {
   return (
     <>
       <group ref={a}>
-        <SideSet />
+        <SideSet data={data} parts={parts} />
       </group>
       <group ref={b}>
-        <SideSet />
+        <SideSet data={data} parts={parts} />
       </group>
     </>
   );
@@ -339,17 +357,16 @@ const GLASS = new THREE.MeshPhysicalMaterial({ color: "#10161b", metalness: 0.2,
 function Hero() {
   const gltf = useGLTF("/models/ferrari.glb");
   const shadow = useTexture("/models/ferrari_ao.png");
-  const wheels = useRef<THREE.Object3D[]>([]);
   const last = useRef(0);
   const prep = useMemo(() => {
-    wheels.current = [];
+    const wheelNodes: THREE.Object3D[] = [];
     const p = prepare(gltf.scene.children[0] ?? gltf.scene, 4.5, (c) => {
       c.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (o.name === "body") mesh.material = BODY;
         if (["rim_fl", "rim_fr", "rim_rl", "rim_rr", "trim"].includes(o.name)) mesh.material = DETAILS;
         if (o.name === "glass") mesh.material = GLASS;
-        if (o.name.startsWith("wheel_")) wheels.current.push(o);
+        if (o.name.startsWith("wheel_")) wheelNodes.push(o);
       });
       const sh = new THREE.Mesh(
         new THREE.PlaneGeometry(0.655 * 4, 1.3 * 4),
@@ -360,7 +377,7 @@ function Hero() {
       sh.renderOrder = 2;
       c.add(sh);
     });
-    return p;
+    return { ...p, wheelNodes };
   }, [gltf, shadow]);
 
   useEffect(() => setReady(), []);
@@ -369,7 +386,7 @@ function Hero() {
   useFrame(() => {
     const d = story.travel - last.current;
     last.current = story.travel;
-    wheels.current.forEach((w) => (w.rotation.x -= d / 0.33));
+    prep.wheelNodes.forEach((w) => (w.rotation.x -= d / 0.33));
     grp.current?.scale.setScalar(story.carScale);
   });
 
@@ -561,7 +578,7 @@ function Towers() {
   return (
     <>
       <TowerModel />
-      <Tag id="towerA" at={() => tmp.set(TOWER_X, 36 * (1 + 0.9 * story.lift), TOWER_A.z)} />
+      <Tag id="towerA" at={() => tmp.set(TOWER_X, 28 * (1 + 0.9 * story.lift), TOWER_A.z)} />
     </>
   );
 }
@@ -573,7 +590,7 @@ const TOP_D = new THREE.Vector3();
 const TOP_E = new THREE.Vector3();
 
 function Link({ from, to, color, a, b, speedDot = 0.5, width = 1.4, strength = 0.6, fade }: { from: () => THREE.Vector3; to: () => THREE.Vector3; color: string; a: number; b: number; speedDot?: number; width?: number; strength?: number; fade?: [number, number, number] }) {
-  const line = useRef<any>(null);
+  const line = useRef<ComponentRef<typeof Line>>(null);
   const dot = useRef<THREE.Sprite>(null);
   const tex = useGlowTexture();
   const pts = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(1, 1, 1)], []);
@@ -607,8 +624,8 @@ function Link({ from, to, color, a, b, speedDot = 0.5, width = 1.4, strength = 0
   );
 }
 
-/* The Veil data centre: a small compound built from the city kit, in a clearing beside the tower.
-   Fixed in the world like the tower. Data goes tower -> Veil (it works out the stop) -> tower -> out to the cars. */
+/* The SYGNAL data centre: a small compound built from the city kit, in a clearing beside the tower.
+   Fixed in the world like the tower. Data goes tower -> SYGNAL (it works out the stop) -> tower -> out to the cars. */
 const DC_X = -72;
 const DC_Z_OFFSET = 42; // metres further ahead than the tower
 const DC_POS = new THREE.Vector3(DC_X, 0, 0);
@@ -616,8 +633,8 @@ const DC_FILES = ["dc-large", "dc-wide", "dc-low", "dc-small"].map((n) => `/mode
 
 // timeline (scroll progress)
 const REPORT_A = 0.66; // cars report to the tower
-const TO_VEIL_A = 0.82; // tower hands the data to Veil
-const BACK_A = 0.875; // Veil answers
+const TO_SYGNAL_A = 0.82; // tower hands the data to SYGNAL
+const BACK_A = 0.875; // SYGNAL answers
 const WAVE_A = 0.89; // warning ring leaves the tower
 const WAVE_B = 0.925; // ring has reached the cars; the phone alert arrives
 
@@ -645,8 +662,8 @@ function fitBuilding(source: THREE.Object3D, footprint: number, tone: string) {
   return g;
 }
 
-// The Veil mark: three layers of fog over a dark tile, with the name beneath. Drawn in code so it needs no file.
-function useVeilLogo() {
+// The SYGNAL mark: three layers of fog over a dark tile, with the name beneath. Drawn in code so it needs no file.
+function useSygnalLogo() {
   return useMemo(() => {
     const c = document.createElement("canvas");
     c.width = c.height = 512;
@@ -668,10 +685,10 @@ function useVeilLogo() {
     });
     const face = getComputedStyle(document.body).getPropertyValue("--font-display") || "serif";
     g.fillStyle = "#fff3df";
-    g.font = `128px ${face}, serif`;
+    g.font = `96px ${face}, serif`;
     g.textAlign = "center";
     g.textBaseline = "alphabetic";
-    g.fillText("Veil", 256, 440);
+    g.fillText("SYGNAL", 256, 430, 440);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
@@ -680,7 +697,7 @@ function useVeilLogo() {
 }
 
 function DataCenter() {
-  const logo = useVeilLogo();
+  const logo = useSygnalLogo();
   const gltfs = useGLTF(DC_FILES);
   const root = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Sprite>(null);
@@ -701,7 +718,7 @@ function DataCenter() {
     root.current.scale.setScalar(1 + 0.3 * story.lift);
     root.current.visible = story.p > 0.5;
     // lit up while it works: from when the tower hands it the data until it has answered
-    const work = smooth(TO_VEIL_A, TO_VEIL_A + 0.02, story.p) * (1 - smooth(WAVE_A + 0.01, WAVE_B, story.p));
+    const work = smooth(TO_SYGNAL_A, TO_SYGNAL_A + 0.02, story.p) * (1 - smooth(WAVE_A + 0.01, WAVE_B, story.p));
     if (glow.current) {
       glow.current.material.opacity = work * (0.55 + 0.35 * Math.sin(clock.elapsedTime * 6));
     }
@@ -717,7 +734,7 @@ function DataCenter() {
           <primitive object={pt.g} />
         </group>
       ))}
-      {/* the Veil logo, upright on the face of the main building that the cars come towards */}
+      {/* the SYGNAL logo, upright on the face of the main building that the cars come towards */}
       <mesh position={[0, (parts[0].g.userData.h as number) * 0.62, (parts[0].g.userData.d as number) / 2 + 0.4]} renderOrder={2}>
         <planeGeometry args={[12, 12]} />
         <meshBasicMaterial map={logo} toneMapped={false} />
@@ -755,7 +772,7 @@ function Flash({ at }: { at: () => THREE.Vector3 }) {
 function Signals() {
   const topA = () => TOP_A.set(TOWER_X, 24 * (1 + 0.9 * story.lift), TOWER_A.z);
   const roof = () => TOP_B.set(DC_X, 17 * (1 + 0.3 * story.lift), -(TOWER_Z0 + DC_Z_OFFSET) + story.travel);
-  const keep: [number, number, number] = [TO_VEIL_A, TO_VEIL_A + 0.03, 0.12];
+  const keep: [number, number, number] = [TO_SYGNAL_A, TO_SYGNAL_A + 0.03, 0.12];
   return (
     <>
       {/* 1. cars report to the tower: thin, quiet lines. Yellow = moving, red = stopped */}
@@ -775,8 +792,8 @@ function Signals() {
           fade={keep}
         />
       ))}
-      {/* 2. tower -> Veil: one strong line. 3. Veil -> tower: one line back */}
-      <Link from={topA} to={roof} color="#8fd6ff" a={TO_VEIL_A} b={TO_VEIL_A + 0.02} width={3} strength={0.95} speedDot={0.8} fade={[BACK_A, BACK_A + 0.02, 0.15]} />
+      {/* 2. tower -> SYGNAL: one strong line. 3. SYGNAL -> tower: one line back */}
+      <Link from={topA} to={roof} color="#8fd6ff" a={TO_SYGNAL_A} b={TO_SYGNAL_A + 0.02} width={3} strength={0.95} speedDot={0.8} fade={[BACK_A, BACK_A + 0.02, 0.15]} />
       <Link from={roof} to={topA} color="#b6f0c8" a={BACK_A} b={BACK_A + 0.015} width={3} strength={0.95} speedDot={0.9} />
       {/* 4. warning goes out the same way the data came in: dotted lines and dots from the tower to each car */}
       <Link from={topA} to={() => HERO_POS.set(LANES[1], 3 * story.carScale, 0)} color="#9fdcff" a={WAVE_A} b={WAVE_A + 0.012} speedDot={0.5} />
@@ -787,9 +804,9 @@ function Signals() {
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <Flash key={i} at={() => TRAFFIC_POS[i]} />
       ))}
-      <Tag id="towerB" at={() => TOP_C.set(0, 13 * story.carScale, -crashDistance() - 22)} />
-      <Tag id="bc" at={() => TOP_D.set(TOWER_X, 42 * (1 + 0.9 * story.lift), TOWER_A.z)} />
-      <Tag id="veil" at={() => TOP_E.set(DC_X, 22 * (1 + 0.3 * story.lift), -(TOWER_Z0 + DC_Z_OFFSET) + story.travel)} />
+      <Tag id="towerB" at={() => TOP_C.set(0, 11 * story.carScale, -crashDistance() - 22)} />
+      <Tag id="bc" at={() => TOP_D.set(TOWER_X, 32 * (1 + 0.9 * story.lift), TOWER_A.z)} />
+      <Tag id="sygnal" at={() => TOP_E.set(DC_X, 28 * (1 + 0.3 * story.lift), -(TOWER_Z0 + DC_Z_OFFSET) + story.travel)} />
     </>
   );
 }
@@ -818,9 +835,9 @@ function Lights() {
 /* ----------------------------------------------------------- camera and fog */
 
 function Rig() {
-  const { camera, scene } = useThree();
   const look = useMemo(() => new THREE.Vector3(), []);
-  useFrame((_, dt) => {
+  useFrame((state, dt) => {
+    const { camera, scene, size } = state;
     // smooth the scroll value so the shot glides and never jerks
     const k = 1 - Math.exp(-dt * 6);
     story.p += (warp(story.target) - story.p) * k;
@@ -834,12 +851,15 @@ function Rig() {
     story.lift = l;
     story.carScale = 1 + 0.6 * l; // a little larger from above; any more and neighbouring lanes overlap
 
+    // On narrow portrait screens, gently pull the overview camera higher/wider so both hero car and crash stay framed.
+    const aspect = size.width / Math.max(1, size.height);
+    const narrow = Math.max(0, 1.15 - aspect);
     const px = lerp(4.2, 0, a), py = lerp(3.4, 1.7, a), pz = lerp(15, 6.6, a);
     const bob = Math.sin(story.travel * 1.3) * 0.012 * (1 - l) * smooth(0.18, 0.26, p);
-    camera.position.set(lerp(px, -34, l), lerp(py, 104, l) + bob, lerp(pz, 70, l));
+    camera.position.set(lerp(px, -34 - narrow * 16, l), lerp(py, 104 + narrow * 42, l) + bob, lerp(pz, 70 + narrow * 24, l));
     look.set(lerp(lerp(0.4, 0, a), 8, l), lerp(lerp(1.2, 1.1, a), 0, l), lerp(lerp(-4, -14, a), -75, l));
     camera.lookAt(look);
-    (camera as THREE.PerspectiveCamera).fov = lerp(lerp(34, 46, a), 56, l);
+    (camera as THREE.PerspectiveCamera).fov = lerp(lerp(34, 46, a), 56 + narrow * 10, l);
     camera.updateProjectionMatrix();
 
     const fog = scene.fog as THREE.FogExp2;
@@ -849,8 +869,9 @@ function Rig() {
 }
 
 function Content() {
+  const glowTex = useMemo(() => createGlowTexture(), []);
   return (
-    <>
+    <GlowTexContext.Provider value={glowTex}>
       <color attach="background" args={[FOG.getStyle()]} />
       <fogExp2 attach="fog" args={[FOG.getHex(), 0.016]} />
       <Lights />
@@ -871,26 +892,73 @@ function Content() {
       <DataCenter />
       <Signals />
       <Rig />
-    </>
+    </GlowTexContext.Provider>
+  );
+}
+
+class SceneErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    setReady();
+  }
+  render() {
+    if (this.state.failed) {
+      return <SceneFallback />;
+    }
+    return this.props.children;
+  }
+}
+
+function SceneFallback() {
+  useEffect(() => setReady(), []);
+  return (
+    <div className="scene-fallback" role="region" aria-label="3D simulation fallback">
+      <div className="scene-fallback-inner">
+        <p className="ed-eyebrow">Simulated Demo · Fallback View</p>
+        <h3>3D WebGL highway view is unavailable on this device.</h3>
+        <p>
+          In the interactive simulation, visibility drops from 110 m to 30 m before a 6-vehicle pile-up ahead. SYGNAL detects 3 vehicles stopped below 10 km/h and issues an upstream alert 250–300 m+ before the queue tail. Continue scrolling to explore the problem data and AWS architecture.
+        </p>
+      </div>
+    </div>
   );
 }
 
 export default function Scene() {
+  const [webglOk] = useState<boolean>(() => {
+    try {
+      const c = document.createElement("canvas");
+      return Boolean(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
+    } catch {
+      return false;
+    }
+  });
+
+  if (!webglOk) {
+    return <SceneFallback />;
+  }
+
   return (
-    <Canvas
-      dpr={[1, 1.5]}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
-      camera={{ fov: 34, near: 0.1, far: 900, position: [4.2, 3.4, 15] }}
-    >
-      <Suspense fallback={null}>
-        <Content />
-        <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.85} luminanceSmoothing={0.3} />
-          <Noise opacity={0.05} />
-          <Vignette eskil={false} offset={0.25} darkness={0.55} />
-        </EffectComposer>
-      </Suspense>
-    </Canvas>
+    <SceneErrorBoundary>
+      <Canvas
+        dpr={[1, 1.5]}
+        gl={{ antialias: true, powerPreference: "high-performance" }}
+        camera={{ fov: 34, near: 0.1, far: 900, position: [4.2, 3.4, 15] }}
+        onCreated={() => setReady()}
+      >
+        <Suspense fallback={null}>
+          <Content />
+          <EffectComposer multisampling={0}>
+            <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.85} luminanceSmoothing={0.3} />
+            <Noise opacity={0.05} />
+            <Vignette eskil={false} offset={0.25} darkness={0.55} />
+          </EffectComposer>
+        </Suspense>
+      </Canvas>
+    </SceneErrorBoundary>
   );
 }
 

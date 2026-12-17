@@ -1,0 +1,244 @@
+/* First screen. One ground, one ink, one red: the tail light seen through fog. */
+.h-hero {
+  --h-ground: #f7f5f1;
+  --h-ink: #15120f;
+  --h-red: #e10600;
+  --h-red-deep: #a30500;
+  --h-pad: clamp(1.1rem, 3vw, 2.5rem);
+  position: relative;
+  min-height: 100svh;
+  overflow: hidden;
+  background: var(--h-ground);
+  color: var(--h-ink);
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+
+/* ---------- the stage: a tail light that breathes ---------- */
+.h-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.h-disc-wrap {
+  position: absolute;
+  width: min(54vw, 118svh);
+  aspect-ratio: 1;
+  right: calc(min(54vw, 118svh) * -0.24);
+  bottom: calc(min(54vw, 118svh) * -0.16);
+  will-change: transform;
+}
+.h-layer { position: absolute; inset: 0; will-change: transform; }
+.h-disc,
+.h-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.h-disc { background: var(--h-red); will-change: transform; }
+.h-core { /* the brighter lens inside the lamp */
+  position: absolute;
+  inset: 24%;
+  border-radius: 50%;
+  background: var(--h-red-deep);
+  opacity: 0.9;
+  will-change: transform, opacity;
+}
+.h-ring { background: var(--h-red); opacity: 0; will-change: transform, opacity; }
+
+.h-fog-par { border-radius: 50%; overflow: hidden; }
+/* fog: flat pale shapes that drift across the lamp; invisible on the white ground */
+.h-fog {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--h-ground);
+  opacity: 0.55;
+  will-change: transform;
+}
+.h-fog.f1 { width: 78%; height: 26%; left: -22%; top: 18%; }
+.h-fog.f2 { width: 92%; height: 30%; left: 12%; top: 46%; opacity: 0.7; }
+.h-fog.f3 { width: 60%; height: 20%; left: -4%; top: 74%; opacity: 0.5; }
+
+/* ---------- navigation: wordmark, a few links, one action ---------- */
+.h-nav {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 1.25rem var(--h-pad);
+}
+.h-brand {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-size: 1.15rem;
+  color: var(--h-ink);
+  text-decoration: none;
+  margin-right: auto;
+}
+.h-nav ul { display: flex; gap: 2rem; list-style: none; margin: 0; padding: 0; }
+.h-nav ul a {
+  color: var(--h-ink);
+  text-decoration: none;
+  font-size: 1rem;
+  position: relative;
+  padding-block: 0.3rem;
+}
+.h-nav ul a::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2px;
+  background: var(--h-red);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.h-nav ul a:hover::after, .h-nav ul a:focus-visible::after { transform: scaleX(1); }
+.h-nav-actions { display: flex; align-items: center; gap: 0.75rem; }
+.h-toggle {
+  display: none;
+  width: 44px; height: 44px;
+  align-items: center; justify-content: center;
+  border: 0; border-radius: 50%;
+  background: var(--h-ink); color: var(--h-ground);
+  cursor: pointer;
+}
+.h-mobile-nav {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  margin: 0 var(--h-pad);
+  background: var(--h-ink);
+  border-radius: 1.2rem;
+  padding: 0.6rem 1.2rem;
+}
+.h-mobile-nav a { color: var(--h-ground); text-decoration: none; font-size: 1.15rem; padding: 0.85rem 0; }
+
+/* ---------- copy ---------- */
+.h-main {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 2rem var(--h-pad) 5.5rem;
+}
+.h-copy { width: min(100%, 50vw); will-change: transform, opacity; }
+.h-title {
+  margin: 0;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(3rem, 6.6vw, 8.4rem);
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+}
+.h-word { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; margin-right: 0.22em; }
+.h-word > span { display: inline-block; will-change: transform; }
+.h-lede {
+  margin: 2rem 0 0;
+  max-width: 34rem;
+  font-size: clamp(1.05rem, 1.35vw, 1.3rem);
+  line-height: 1.55;
+  color: var(--h-ink);
+}
+.h-cta { margin-top: 2.2rem; display: flex; align-items: center; gap: 1.4rem; flex-wrap: wrap; }
+.h-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 1.1rem;
+  padding: 1.05rem 1.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--h-red);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.25s ease, transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.h-btn:hover { background: var(--h-ink); }
+.h-btn:active { transform: scale(0.96); }
+.h-btn:focus-visible { outline: 3px solid var(--h-ink); outline-offset: 3px; }
+.h-btn.sm { font-size: 0.98rem; padding: 0.7rem 1.2rem; }
+.h-btn svg { transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.h-btn:hover svg { transform: translateX(5px); }
+.h-toggle:focus-visible, .h-brand:focus-visible, .h-nav ul a:focus-visible { outline: 3px solid var(--h-ink); outline-offset: 3px; }
+
+/* a live reading, kept honest: labelled simulated */
+.h-live {
+  position: absolute;
+  z-index: 2;
+  left: var(--h-pad);
+  bottom: 1.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 1rem;
+  color: var(--h-ink);
+}
+.h-dot {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: var(--h-red);
+  flex: none;
+}
+
+@media (max-width: 900px) {
+  .h-nav ul { display: none; }
+  .h-toggle { display: inline-flex; }
+  .h-nav-actions .h-btn { display: none; }
+  .h-disc-wrap { width: 92vw; right: -30vw; top: 4.5rem; bottom: auto; }
+  .h-main { align-items: flex-end; padding-top: 38vw; padding-bottom: 7.5rem; }
+  .h-copy { width: 100%; }
+  .h-title { font-size: clamp(2.8rem, 13.5vw, 5rem); }
+  .h-live { font-size: 0.9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .h-nav ul a::after, .h-btn, .h-btn svg { transition: none; }
+}
+
+/* ---------- the phone: half on the red lamp, half off it ---------- */
+.hp { --w: clamp(17rem, 30vw, 30rem); --disc: min(54vw, 118svh); position: absolute; left: calc(100vw - var(--disc) * 0.76 + 4vw); top: 62%; width: var(--w); transform: translate(-50%, -50%); perspective: 1800px; pointer-events: none; z-index: 1; }
+.hp-tilt { transform-style: preserve-3d; transform: rotateX(12deg) rotateY(-12deg) rotateZ(4deg); }
+.hp-body { position: relative; aspect-ratio: 9 / 19.5; border-radius: 17% / 7.8%; padding: 2.6%; background: linear-gradient(145deg,#f3f0ea 0%,#cfcac1 45%,#e9e5dd 100%);
+  box-shadow: 0 0 0 1px #b9b4aa, inset 0 0 0 1.5px rgba(255,255,255,0.8), 14px 24px 36px rgba(21,18,15,0.16), 34px 60px 90px rgba(21,18,15,0.2); }
+.hp-btn { position: absolute; width: 1.1%; background: #c4bfb5; border-radius: 2px; }
+.hp-b1 { left: -1.6%; top: 15%; height: 3.4%; } .hp-b2 { left: -1.6%; top: 21%; height: 6.4%; } .hp-b3 { left: -1.6%; top: 29%; height: 6.4%; } .hp-b4 { right: -1.6%; top: 26%; height: 10%; }
+.hp-screen { position: relative; height: 100%; border-radius: 15.5% / 7%; overflow: hidden; background: #e8e3da; color: #15120f; box-shadow: 0 0 0 1.1cqw #0c0c0d; font-family: var(--font-sans), system-ui, sans-serif; container-type: inline-size; }
+.hp-wall { position: absolute; inset: 0; background: radial-gradient(80% 45% at 85% 105%, rgba(225,6,0,0.75) 0%, rgba(225,6,0,0) 70%), radial-gradient(90% 50% at 15% 0%, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 70%), linear-gradient(180deg,#ece8e1 0%,#d9d3c8 100%); }
+.hp-island { position: absolute; z-index: 6; left: 50%; top: 1.9%; width: 29%; height: 3.3%; transform: translateX(-50%); border-radius: 99px; background: #000; }
+.hp-status { position: absolute; z-index: 5; inset: 2.5% 8% auto 9%; display: flex; justify-content: space-between; align-items: center; font-size: 5cqw; font-weight: 600; }
+.hp-status span { display: inline-flex; gap: 2.6cqw; align-items: center; }
+.hp-bars { width: 6.5cqw; height: 3.6cqw; background: #15120f; clip-path: polygon(0 100%, 0 70%, 25% 70%, 25% 45%, 50% 45%, 50% 20%, 75% 20%, 75% 0, 100% 0, 100% 100%); }
+.hp-batt { width: 8cqw; height: 3.8cqw; border-radius: 1.2cqw; background: #15120f; }
+.hp-lock { position: absolute; z-index: 2; left: 0; right: 0; top: 11%; text-align: center; }
+.hp-lock p { margin: 0; }
+.hp-date { font-size: 5.2cqw; font-weight: 600; opacity: 0.92; }
+.hp-time { font-size: 27cqw; font-weight: 600; line-height: 1; letter-spacing: -0.02em; margin-top: 1cqw !important; }
+.hp-notes { position: absolute; z-index: 4; left: 4.5%; right: 4.5%; top: 39%; display: grid; gap: 3cqw; }
+.hp-note { display: flex; gap: 3.5cqw; align-items: flex-start; padding: 4cqw 4.5cqw; border-radius: 6.5cqw; background: rgba(255,255,255,0.88); color: #15120f; box-shadow: 0 4px 18px rgba(0,0,0,0.25); }
+.hp-note p { margin: 0; }
+.hp-note-old { background: rgba(255,255,255,0.6); }
+.hp-note-icon { flex: none; display: grid; place-items: center; width: 11.5cqw; height: 11.5cqw; border-radius: 3.2cqw; background: #e10600; }
+.hp-note-icon i { width: 5.2cqw; height: 5.2cqw; border-radius: 50%; background: #fff; }
+.hp-note-top { display: flex; justify-content: space-between; font-size: 3.5cqw; color: #55514c; } .hp-note-top b { font-weight: 700; color: #15120f; font-size: 3.7cqw; }
+.hp-note-title { font-size: 4.4cqw; font-weight: 700; margin-top: 0.6cqw !important; }
+.hp-note-body { font-size: 4cqw; line-height: 1.28; margin-top: 0.4cqw !important; }
+.hp-note-new { transform: translateY(-300%); opacity: 0; }
+@keyframes hp-note { 0% { transform: translateY(-300%); opacity: 0; } 8% { transform: translateY(0); opacity: 1; } 11% { transform: translateX(-1.2cqw); } 14% { transform: translateX(1.2cqw); } 17%, 100% { transform: translateY(0); opacity: 1; } }
+.hp-note-new { animation: hp-note 6s ease-out 1 forwards; animation-delay: 0.7s; }
+.hp-quick { position: absolute; z-index: 3; left: 9%; right: 9%; bottom: 4.5%; display: flex; justify-content: space-between; }
+.hp-quick span { display: grid; place-items: center; width: 14cqw; height: 14cqw; border-radius: 50%; background: rgba(21,18,15,0.78); }
+.hp-home { position: absolute; z-index: 3; left: 50%; bottom: 1.3%; width: 33%; height: 0.8%; transform: translateX(-50%); border-radius: 9px; background: #15120f; opacity: 0.85; }
+.hp-glass { position: absolute; inset: 0; z-index: 8; pointer-events: none; background: linear-gradient(118deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 28%); }
+
+@media (max-width: 900px) {
+  .hp { --w: 46vw; left: auto; right: -8vw; top: 5.5rem; transform: none; }
+  .h-main { padding-top: 78vw; }
+}
+@media (prefers-reduced-motion: reduce) { .hp-note-new { animation: none; transform: none; opacity: 1; } }

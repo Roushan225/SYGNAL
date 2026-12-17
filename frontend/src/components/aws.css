@@ -1,0 +1,82 @@
+.aw { position: relative; z-index: 11; background: #f7f5f1; color: #15120f; padding: clamp(3rem, 6vw, 6rem) clamp(1.25rem, 3vw, 3rem) clamp(5rem, 9vw, 9rem); }
+.aw-head { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(2rem, 5vw, 6rem); align-items: end; margin-bottom: clamp(3.5rem, 7vw, 7rem); }
+.aw-title { margin: 0; font-weight: 700; font-size: clamp(3rem, 7.2vw, 8.6rem); line-height: 0.92; letter-spacing: -0.045em; }
+.aw-lede { margin: 0; max-width: 30rem; justify-self: end; font-size: clamp(1.1rem, 1.4vw, 1.35rem); line-height: 1.55; }
+
+/* the logos sit straight on the page: two rows, the second runs back the other way */
+.aw-map { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: clamp(4rem, 7vw, 7rem); column-gap: 0; }
+.aw-node { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 1rem; }
+.aw-n0 { grid-area: 1 / 1; } .aw-n1 { grid-area: 1 / 2; } .aw-n2 { grid-area: 1 / 3; } .aw-n3 { grid-area: 1 / 4; }
+.aw-n4 { grid-area: 2 / 4; } .aw-n5 { grid-area: 2 / 3; } .aw-n6 { grid-area: 2 / 2; } .aw-n7 { grid-area: 2 / 1; }
+.aw-icon { display: block; width: clamp(5.5rem, 8vw, 8.5rem); height: clamp(5.5rem, 8vw, 8.5rem); position: relative; z-index: 2; }
+.aw-icon img, .aw-icon svg { display: block; width: 100%; height: 100%; }
+.aw-name { margin-top: 1.1rem; font-weight: 700; font-size: clamp(1.1rem, 1.5vw, 1.45rem); letter-spacing: -0.01em; }
+.aw-job { margin-top: 0.4rem; max-width: 16rem; font-size: 1rem; line-height: 1.45; }
+
+/* connectors: a red line toward the icon, with a dot that travels it in turn */
+.aw-link { position: absolute; z-index: 1; background: #e10600; border-radius: 2px; }
+.aw-link i { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #15120f; opacity: 0; }
+.aw-n1 .aw-link, .aw-n2 .aw-link, .aw-n3 .aw-link { height: 4px; right: 50%; width: 100%; top: calc(clamp(5.5rem, 8vw, 8.5rem) / 2 - 2px); margin-right: clamp(2.8rem, 4.2vw, 4.4rem); }
+.aw-n1 .aw-link { width: calc(100% - 2 * clamp(2.8rem, 4.2vw, 4.4rem)); }
+.aw-n2 .aw-link, .aw-n3 .aw-link { width: calc(100% - 2 * clamp(2.8rem, 4.2vw, 4.4rem)); }
+.aw-n1 .aw-link, .aw-n2 .aw-link, .aw-n3 .aw-link { right: calc(50% + clamp(2.8rem, 4.2vw, 4.4rem)); margin-right: 0; }
+.aw-n4 .aw-link { --r: 3.2rem; --h: calc(clamp(5.5rem, 8vw, 8.5rem) / 2); background: none; border: 4px solid #e10600; border-left: 0; border-radius: 0 24px 24px 0; width: var(--r); left: calc(50% + var(--h) - 2px); right: auto; top: calc(var(--h) - var(--elbow-h, 16rem)); bottom: auto; height: var(--elbow-h, 16rem); margin: 0; }
+.aw-n5 .aw-link, .aw-n6 .aw-link, .aw-n7 .aw-link { height: 4px; left: calc(50% + clamp(2.8rem, 4.2vw, 4.4rem)); width: calc(100% - 2 * clamp(2.8rem, 4.2vw, 4.4rem)); top: calc(clamp(5.5rem, 8vw, 8.5rem) / 2 - 2px); }
+
+@keyframes aw-dot-r { 0% { left: 0; opacity: 1; } 12.5% { left: calc(100% - 14px); opacity: 1; } 12.6%, 100% { left: 0; opacity: 0; } }
+@keyframes aw-dot-l { 0% { right: 0; opacity: 1; } 12.5% { right: calc(100% - 14px); opacity: 1; } 12.6%, 100% { right: 0; opacity: 0; } }
+@keyframes aw-dot-d { 0% { top: 0; opacity: 1; } 12.5% { top: calc(100% - 14px); opacity: 1; } 12.6%, 100% { top: 0; opacity: 0; } }
+.aw-n1 .aw-link i, .aw-n2 .aw-link i, .aw-n3 .aw-link i { top: -5px; }
+.aw-n5 .aw-link i, .aw-n6 .aw-link i, .aw-n7 .aw-link i { top: -5px; }
+.aw-n4 .aw-link i { left: auto; right: -9px; }
+.aw.live .aw-n1 .aw-link i, .aw.live .aw-n2 .aw-link i, .aw.live .aw-n3 .aw-link i { animation: aw-dot-r 7.2s linear infinite; animation-delay: calc(var(--i) * 0.9s - 0.9s); }
+.aw.live .aw-n4 .aw-link i { animation: aw-dot-d 7.2s linear infinite; animation-delay: 2.7s; }
+.aw.live .aw-n5 .aw-link i, .aw.live .aw-n6 .aw-link i, .aw.live .aw-n7 .aw-link i { animation: aw-dot-l 7.2s linear infinite; animation-delay: calc(var(--i) * 0.9s - 0.9s); }
+/* each icon gives a small pulse as the dot arrives */
+@keyframes aw-pulse { 0%, 100% { transform: scale(1); } 6% { transform: scale(1.14); } 14% { transform: scale(1); } }
+.aw.live .aw-icon { animation: aw-pulse 7.2s ease-in-out infinite; animation-delay: calc(var(--i) * 0.9s - 0.9s); }
+.aw.live .aw-n0 .aw-icon { animation-delay: 6.3s; }
+@keyframes aw-sig { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.aw.live .aw-sig { animation: aw-sig 1.4s ease-in-out infinite; } .aw.live .aw-sig2 { animation-delay: 0.7s; }
+
+/* entrance */
+.aw.js .aw-head, .aw.js .aw-node { opacity: 0; transform: translateY(32px); transition: opacity 0.8s cubic-bezier(.16,1,.3,1), transform 0.8s cubic-bezier(.16,1,.3,1); }
+.aw.js .aw-node { transition-delay: calc(var(--i) * 0.12s + 0.2s); }
+.aw.js .aw-link { transform: scaleX(0); transform-origin: left; transition: transform 0.8s cubic-bezier(.65,0,.35,1); transition-delay: calc(var(--i) * 0.12s + 0.5s); }
+.aw.js .aw-n4 .aw-link { transform: scaleY(0); transform-origin: top; }
+.aw.js .aw-n5 .aw-link, .aw.js .aw-n6 .aw-link, .aw.js .aw-n7 .aw-link { transform-origin: right; }
+.aw.in .aw-head, .aw.in .aw-node { opacity: 1; transform: none; }
+.aw.in .aw-link { transform: none; }
+
+/* the way back: Polly returns the alert to the phones, so the whole thing is one loop */
+.aw-loop { --r: 3.2rem; --h: calc(clamp(5.5rem, 8vw, 8.5rem) / 2); position: absolute; z-index: 1; left: calc(50% - var(--h) - var(--r) + 2px); top: var(--h); width: var(--r); height: var(--loop-h, 16rem); border: 4px solid #e10600; border-right: 0; border-radius: 24px 0 0 24px; }
+.aw-loop i { position: absolute; left: -9px; bottom: 0; width: 14px; height: 14px; border-radius: 50%; background: #15120f; opacity: 0; }
+@keyframes aw-dot-u { 0% { bottom: 0; opacity: 1; } 12.5% { bottom: calc(100% - 14px); opacity: 1; } 12.6%, 100% { bottom: 0; opacity: 0; } }
+.aw.live .aw-loop i { animation: aw-dot-u 7.2s linear infinite; animation-delay: 6.3s; }
+.aw.js .aw-loop { transform: scaleY(0); transform-origin: bottom; transition: transform 1s cubic-bezier(.65,0,.35,1) 1.6s; }
+.aw.in .aw-loop { transform: none; }
+
+@media (max-width: 900px) {
+  .aw-loop { display: none; }
+  .aw-n4 .aw-link { background: #e10600; border: 0; border-radius: 2px; }
+  .aw-n4 .aw-link i { right: auto; }
+  .aw-head { grid-template-columns: 1fr; }
+  .aw-lede { justify-self: start; }
+  .aw-map { grid-template-columns: 1fr; row-gap: 4.5rem; }
+  .aw-n0, .aw-n1, .aw-n2, .aw-n3, .aw-n4, .aw-n5, .aw-n6, .aw-n7 { grid-area: auto; }
+  .aw-icon { width: 5.5rem; height: 5.5rem; }
+  .aw-n1 .aw-link, .aw-n2 .aw-link, .aw-n3 .aw-link, .aw-n4 .aw-link, .aw-n5 .aw-link, .aw-n6 .aw-link, .aw-n7 .aw-link {
+    width: 4px; height: 3.2rem; left: calc(50% - 2px); right: auto; top: auto; bottom: calc(100% - 5.5rem + 1.2rem + 1px);
+  }
+  .aw .aw-link i { left: -5px; top: 0; }
+  .aw.live .aw-link i { animation: aw-dot-d 7.2s linear infinite !important; animation-delay: calc(var(--i) * 0.9s - 0.9s) !important; }
+  .aw.js .aw-link { transform: scaleY(0) !important; transform-origin: top !important; }
+  .aw.in .aw-link { transform: none !important; }
+}
+@media (prefers-reduced-motion: reduce) { .aw * { animation: none !important; transition: none !important; } }
+
+.aw-side { justify-self: end; max-width: 30rem; }
+.aw-side .aw-lede { justify-self: auto; }
+.aw-logo { display: block; height: clamp(3.4rem, 5vw, 5.2rem); width: auto; margin-bottom: 1.4rem; }
+@media (max-width: 900px) { .aw-side { justify-self: start; } }
+.aw.in .aw-n4 .aw-link { transform: none; }

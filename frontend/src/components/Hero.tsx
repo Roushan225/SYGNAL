@@ -1,68 +1,25 @@
 "use client";
 
+import HeroPhone from "./HeroPhone";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { navigateTo } from "@/lib/progress";
+import "./hero.css";
 
 const LINKS = [
   { label: "Problem", id: "problem" },
-  { label: "How it works", id: "how" },
+  { label: "How it works", id: "built" },
   { label: "Demo", id: "story" },
   { label: "Team", id: "team" },
 ];
 
 const go = (id: string) => navigateTo(`#${id}`);
 
-// The product shown plainly: a top-down road, a stopped car ahead, a car approaching, and the warning that reaches it.
-function Visual() {
-  return (
-    <div className="viz" role="img" aria-label="Simulated: a car approaches stopped traffic in fog, a phone warning arrives and the car brakes in time.">
-      <svg viewBox="0 0 560 700" preserveAspectRatio="xMidYMid meet" aria-hidden>
-        <rect x="-400" y="-600" width="1360" height="1900" fill="#0b1d33" />
-        <rect x="120" y="-600" width="320" height="1900" fill="#112a49" />
-        {[0, 1].map((i) => (
-          <line key={i} x1={226 + i * 108} x2={226 + i * 108} y1="-600" y2="1300" stroke="#e8eef6" strokeOpacity="0.22" strokeWidth="2" strokeDasharray="22 26" className="dash" />
-        ))}
-        {/* tower */}
-        <g transform="translate(500 210)" stroke="#e8eef6" strokeWidth="2.5" fill="none" strokeLinecap="round">
-          <path d="M0 0 L-16 78 M0 0 L16 78 M-9 40 L9 40 M-13 60 L13 60" />
-          <circle className="ping" cx="0" cy="-8" r="6" stroke="#6ea0ff" />
-          <circle className="ping p2" cx="0" cy="-8" r="6" stroke="#6ea0ff" />
-        </g>
-        {/* stopped traffic */}
-        <g>
-          <g transform="translate(258 96)">
-            <rect width="44" height="84" rx="10" fill="#e8eef6" />
-            <rect x="5" y="74" width="9" height="5" rx="2" className="hz" fill="#6ea0ff" />
-            <rect x="30" y="74" width="9" height="5" rx="2" className="hz" fill="#6ea0ff" />
-          </g>
-          <g transform="translate(366 150)">
-            <rect width="44" height="84" rx="10" fill="#c3cfde" />
-            <rect x="5" y="74" width="9" height="5" rx="2" className="hz" fill="#6ea0ff" />
-            <rect x="30" y="74" width="9" height="5" rx="2" className="hz" fill="#6ea0ff" />
-          </g>
-        </g>
-        {/* the warning, tower to the approaching car */}
-        <line id="warn" x1="500" y1="205" x2="302" y2="470" stroke="#6ea0ff" strokeWidth="2.5" strokeDasharray="6 8" strokeLinecap="round" />
-        {/* approaching car */}
-        <g id="car" transform="translate(258 900)">
-          <rect width="44" height="84" rx="10" fill="#ffffff" />
-          <rect id="tl1" x="5" y="74" width="9" height="5" rx="2" fill="#9fb2c8" />
-          <rect id="tl2" x="30" y="74" width="9" height="5" rx="2" fill="#9fb2c8" />
-        </g>
-      </svg>
-      <div className="alert" id="alert">
-        <div className="alert-top">
-          <span>Message</span>
-          <span>now</span>
-        </div>
-        <p className="alert-title">Stopped traffic ahead</p>
-        <p className="alert-body">This highway, northbound, about 300 m ahead. Slow down now.</p>
-        <p className="alert-note">Simulated alert · telecom delivery is roadmap</p>
-      </div>
-    </div>
-  );
-}
+const Arrow = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
+    <path d="M3 9h11M10 4.5 14.5 9 10 13.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 
 export default function Hero() {
   const root = useRef<HTMLElement>(null);
@@ -74,40 +31,78 @@ export default function Hero() {
     const mm = gsap.matchMedia();
 
     mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const q = (s: string) => el.querySelector(s) as Element;
-      // entrance: headline words rise out of a mask, then the rest follows
-      const intro = gsap.timeline({ defaults: { ease: "expo.out" } });
-      intro
-        .from(".nav > *", { opacity: 0, y: -12, duration: 0.8, stagger: 0.06 }, 0)
-        .from(".word > span", { yPercent: 110, duration: 1.1, stagger: 0.09 }, 0.1)
-        .from(".hero-lede", { opacity: 0, y: 22, duration: 0.9 }, 0.55)
-        .from(".hero-cta > *", { opacity: 0, y: 18, duration: 0.8, stagger: 0.08 }, 0.7)
-        .from(".viz", { clipPath: "inset(100% 0% 0% 0%)", duration: 1.3, ease: "expo.inOut" }, 0.15)
-        .from(".viz svg", { scale: 1.12, duration: 1.8 }, 0.15);
+      const ctx = gsap.context(() => {
+        // 1. arrival: the lamp ignites, then the words rise out of their masks
+        const intro = gsap.timeline({ defaults: { ease: "expo.out" } });
+        intro
+          .from(".h-disc-wrap", { scale: 0.55, opacity: 0, duration: 1.8, transformOrigin: "70% 70%" }, 0)
+          .from(".h-fog", { xPercent: -40, opacity: 0, duration: 2.4, stagger: 0.15 }, 0.2)
+          .from(".h-nav > *", { opacity: 0, y: -12, duration: 0.9, stagger: 0.07 }, 0.15)
+          .from(".h-word > span", { yPercent: 115, duration: 1.2, stagger: 0.09 }, 0.25)
+          .from(".h-lede", { opacity: 0, y: 24, duration: 1 }, 0.7)
+          .from(".h-cta > *", { opacity: 0, y: 18, duration: 0.9, stagger: 0.08 }, 0.85)
+          .from(".h-live", { opacity: 0, y: 12, duration: 0.9 }, 1.1);
 
-      // the product loop: the car approaches, the warning arrives, the car brakes in time
-      const car = q("#car");
-      const warn = q("#warn") as SVGLineElement;
-      const alert = q("#alert");
-      const len = 330;
-      gsap.set(alert, { opacity: 0, y: 24 });
-      gsap.set(warn, { strokeDasharray: "6 8", opacity: 0 });
-      const loop = gsap.timeline({ repeat: -1, repeatDelay: 0.6, delay: 1.4 });
-      loop
-        .set(car, { y: 900 })
-        .set(["#tl1", "#tl2"], { attr: { fill: "#9fb2c8" } })
-        .to(car, { y: 430, duration: 3, ease: "none" })
-        .to(warn, { opacity: 1, duration: 0.3 }, 1.5)
-        .fromTo(warn, { strokeDashoffset: 0 }, { strokeDashoffset: -140, duration: 1.4, ease: "none" }, 1.5)
-        .to(alert, { opacity: 1, y: 0, duration: 0.7, ease: "back.out(1.5)" }, 2.1)
-        .to(["#tl1", "#tl2"], { attr: { fill: "#ff6b57" }, duration: 0.15 }, 2.9)
-        .to(car, { y: 300, duration: 1.5, ease: "power3.out" }, 2.9)
-        .to(warn, { opacity: 0, duration: 0.4 }, 3.6)
-        .to({}, { duration: 2.2 })
-        .to([alert, car], { opacity: 0, duration: 0.5 })
-        .set(car, { opacity: 1 })
-        .set(alert, { y: 24 });
-      void len;
+        // 2. idle: the page never sits still. A slow brake-light breath, with rings leaving the lamp.
+        gsap.to(".h-disc", { scale: 1.035, duration: 2.4, ease: "sine.inOut", yoyo: true, repeat: -1 });
+        gsap.to(".h-core", { scale: 1.12, opacity: 1, duration: 2.4, ease: "sine.inOut", yoyo: true, repeat: -1 });
+        gsap.fromTo(
+          ".h-ring",
+          { scale: 1, opacity: 0.22 },
+          { scale: 1.32, opacity: 0, duration: 4.8, ease: "power1.out", repeat: -1, stagger: 2.4 },
+        );
+        gsap.to(".h-dot", { opacity: 0.2, duration: 1.2, ease: "sine.inOut", yoyo: true, repeat: -1 });
+
+        // fog drifts across the lamp at three different speeds
+        gsap.to(".h-fog.f1", { xPercent: 38, duration: 17, ease: "sine.inOut", yoyo: true, repeat: -1 });
+        gsap.to(".h-fog.f2", { xPercent: -30, duration: 23, ease: "sine.inOut", yoyo: true, repeat: -1 });
+        gsap.to(".h-fog.f3", { xPercent: 34, duration: 29, ease: "sine.inOut", yoyo: true, repeat: -1 });
+
+        // 3. pointer: the lamp and fog lean toward the cursor at different depths
+        const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+        const cleanups: Array<() => void> = [];
+        if (fine) {
+          const lamp = gsap.quickTo(".h-disc-par", "x", { duration: 1.4, ease: "power3.out" });
+          const lampY = gsap.quickTo(".h-disc-par", "y", { duration: 1.4, ease: "power3.out" });
+          const fog = gsap.quickTo(".h-fog-par", "x", { duration: 1.8, ease: "power3.out" });
+          const fogY = gsap.quickTo(".h-fog-par", "y", { duration: 1.8, ease: "power3.out" });
+          const copy = gsap.quickTo(".h-title", "x", { duration: 1.6, ease: "power3.out" });
+          const onMove = (e: PointerEvent) => {
+            const nx = e.clientX / window.innerWidth - 0.5;
+            const ny = e.clientY / window.innerHeight - 0.5;
+            lamp(nx * -26);
+            lampY(ny * -22);
+            fog(nx * -64);
+            fogY(ny * -34);
+            copy(nx * 8);
+          };
+          window.addEventListener("pointermove", onMove, { passive: true });
+          cleanups.push(() => window.removeEventListener("pointermove", onMove));
+        }
+
+        // 4. scroll does not slide the page away: the lamp swells and the words stand back
+        const lampScroll = gsap.quickSetter(".h-disc-wrap", "scale");
+        const copyY = gsap.quickSetter(".h-copy", "y", "px");
+        const copyO = gsap.quickSetter(".h-copy", "opacity");
+        let raf = 0;
+        const onScroll = () => {
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(() => {
+            const p = Math.min(1, Math.max(0, window.scrollY / window.innerHeight));
+            lampScroll(1 + p * 0.5);
+            copyY(p * -48);
+            copyO(1 - p * 0.9);
+          });
+        };
+        window.addEventListener("scroll", onScroll, { passive: true });
+        cleanups.push(() => {
+          window.removeEventListener("scroll", onScroll);
+          cancelAnimationFrame(raf);
+        });
+
+        return () => cleanups.forEach((c) => c());
+      }, el);
+      return () => ctx.revert();
     });
 
     return () => mm.revert();
@@ -119,27 +114,43 @@ export default function Hero() {
   };
 
   return (
-    <header ref={root} className="hero">
+    <header ref={root} className="h-hero">
       <a className="skip-link" href="#main-content" onClick={(e) => { e.preventDefault(); navigateTo("#problem"); }}>
         Skip to content
       </a>
-      <nav className="nav" aria-label="Main">
-        <a className="brand" href="#" onClick={(e) => { e.preventDefault(); navigateTo(0); }}>
+
+      <div className="h-stage" aria-hidden>
+        <div className="h-disc-wrap">
+          <div className="h-disc-par h-layer">
+            <div className="h-ring" />
+            <div className="h-ring" />
+            <div className="h-disc" />
+            <div className="h-core" />
+            <div className="h-fog-par h-layer">
+              <div className="h-fog f1" />
+              <div className="h-fog f2" />
+              <div className="h-fog f3" />
+            </div>
+          </div>
+        </div>
+        <HeroPhone />
+      </div>
+
+      <nav className="h-nav" aria-label="Main">
+        <a className="h-brand" href="#" onClick={(e) => { e.preventDefault(); navigateTo(0); }}>
           SYGNAL
         </a>
         <ul>
           {LINKS.map((l) => (
             <li key={l.id}>
-              <a href={`#${l.id}`} onClick={(e) => { e.preventDefault(); handleNav(l.id); }}>
-                {l.label}
-              </a>
+              <a href={`#${l.id}`} onClick={(e) => { e.preventDefault(); handleNav(l.id); }}>{l.label}</a>
             </li>
           ))}
         </ul>
-        <div className="nav-actions">
+        <div className="h-nav-actions">
           <button
             type="button"
-            className="nav-toggle"
+            className="h-toggle"
             aria-expanded={menuOpen}
             aria-controls="mobile-nav"
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -153,46 +164,45 @@ export default function Hero() {
               )}
             </svg>
           </button>
-          <button type="button" className="btn" onClick={() => handleNav("story")}>
+          <button type="button" className="h-btn sm" onClick={() => handleNav("story")}>
             Watch the demo
           </button>
         </div>
       </nav>
 
       {menuOpen && (
-        <div id="mobile-nav" className="mobile-nav" role="region" aria-label="Mobile navigation">
+        <div id="mobile-nav" className="h-mobile-nav" role="region" aria-label="Mobile navigation">
           {LINKS.map((l) => (
-            <a key={l.id} href={`#${l.id}`} onClick={(e) => { e.preventDefault(); handleNav(l.id); }}>
-              {l.label}
-            </a>
+            <a key={l.id} href={`#${l.id}`} onClick={(e) => { e.preventDefault(); handleNav(l.id); }}>{l.label}</a>
           ))}
         </div>
       )}
 
-      <div className="hero-main">
-        <div className="hero-copy">
-          <h1 className="hero-title">
+      <div className="h-main">
+        <div className="h-copy">
+          <h1 className="h-title" aria-label="Warn the cars behind.">
             {["Warn", "the", "cars", "behind."].map((w) => (
-              <span className="word" key={w}>
+              <span className="h-word" key={w} aria-hidden>
                 <span>{w}</span>
               </span>
             ))}
           </h1>
-          <p className="hero-lede">
-            SYGNAL spots traffic that has suddenly stopped in fog and warns the cars behind early enough to brake. Shown here in simulation; delivery over a telecom alert channel is the next step.
+          <p className="h-lede">
+            SYGNAL spots traffic that has suddenly stopped in fog and warns the cars behind, 250 to 300 metres before they could see it. No app needed.
           </p>
-          <div className="hero-cta">
-            <button type="button" className="btn btn-lg" onClick={() => handleNav("story")}>
+          <div className="h-cta">
+            <button type="button" className="h-btn" onClick={() => handleNav("story")}>
               Watch the demo
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-                <path d="M3 9h11M10 4.5 14.5 9 10 13.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Arrow />
             </button>
-            <span className="by">WeMakeDevs × AWS Winter Hacks · Simulated demo</span>
           </div>
         </div>
-        <Visual />
       </div>
+
+      <p className="h-live">
+        <span className="h-dot" aria-hidden />
+        WeMakeDevs × AWS Winter Hacks
+      </p>
     </header>
   );
 }

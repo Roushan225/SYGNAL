@@ -1,7 +1,8 @@
 import Hero from "@/components/Hero";
 import Story from "@/components/Story";
-import Problem from "@/components/Problem";
-import HowItWorks from "@/components/HowItWorks";
+import Incidents from "@/components/Incidents";
+import SkipDemo from "@/components/SkipDemo";
+import PhoneSection from "@/components/PhoneSection";
 import Team from "@/components/Team";
 import Contact from "@/components/Contact";
 import Footer from "@/components/Footer";
@@ -11,9 +12,13 @@ export default function Page() {
     <>
       <Hero />
       <main id="main-content">
-        <Problem />
+        <Incidents part="strip" />
+        <Incidents part="reveal" />
         <Story />
-        <HowItWorks />
+        <SkipDemo />
+        <Incidents part="build" />
+        <PhoneSection />
+        <Incidents part="stats" />
         <Team />
         <Contact />
       </main>

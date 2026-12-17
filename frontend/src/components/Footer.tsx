@@ -2,6 +2,7 @@
 
 import { navigateTo } from "@/lib/progress";
 import { PROJECT_LINKS } from "@/data/team";
+import "./finale.css";
 
 const ASSET_CREDITS = [
   {
@@ -50,63 +51,38 @@ const ASSET_CREDITS = [
 
 export default function Footer() {
   return (
-    <footer className="site-footer">
-      <div className="ed-wrap">
-        <div className="footer-top">
-          <div className="footer-brand-col">
-            <a
-              href="#"
-              className="footer-brand"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo(0);
-              }}
-            >
-              SYGNAL
-            </a>
-            <p className="footer-note">
-              Fog-crash early-warning concept for highway corridors. Built for WeMakeDevs × AWS Winter Hacks. All on-page telemetry, radar/tower signals, and driver alerts are simulated.
-            </p>
-          </div>
-
-          <nav className="footer-nav" aria-label="Footer">
-            <div>
-              <h3>Explore</h3>
-              <ul>
-                <li><a href="#problem" onClick={(e) => { e.preventDefault(); navigateTo("#problem"); }}>The Problem</a></li>
-                <li><a href="#story" onClick={(e) => { e.preventDefault(); navigateTo("#story"); }}>3D Simulation</a></li>
-                <li><a href="#how" onClick={(e) => { e.preventDefault(); navigateTo("#how"); }}>How It Works</a></li>
-              </ul>
-            </div>
-            <div>
-              <h3>Project</h3>
-              <ul>
-                <li><a href="#team" onClick={(e) => { e.preventDefault(); navigateTo("#team"); }}>Team</a></li>
-                <li><a href="#contact" onClick={(e) => { e.preventDefault(); navigateTo("#contact"); }}>Contact</a></li>
-                <li><a href={PROJECT_LINKS.githubRepo} target="_blank" rel="noopener noreferrer">GitHub ↗</a></li>
-              </ul>
-            </div>
-          </nav>
-        </div>
-
-        <div className="footer-credits" aria-labelledby="credits-heading">
-          <h3 id="credits-heading">3D Asset Credits &amp; Licences</h3>
-          <ul className="credits-list">
+    <footer className="fx-foot">
+      <div className="fx-foot-in">
+        <nav className="fx-foot-nav" aria-label="Footer">
+          <a href="#built" onClick={(e) => { e.preventDefault(); navigateTo("#built"); }}>System design</a>
+          <a href="#story" onClick={(e) => { e.preventDefault(); navigateTo("#story"); }}>The demo</a>
+          <a href="#team" onClick={(e) => { e.preventDefault(); navigateTo("#team"); }}>Team</a>
+          <a href="#contact" onClick={(e) => { e.preventDefault(); navigateTo("#contact"); }}>Contact</a>
+          <a href={PROJECT_LINKS.githubRepo} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </nav>
+        <p className="fx-foot-note">A fog-crash early warning for highways. Built for WeMakeDevs × AWS Winter Hacks by Dev Chalana, Raunak Srivastava, Saima Akhtar and Roushan Kumar.</p>
+        <details className="fx-credits">
+          <summary>3D asset credits</summary>
+          <ul>
             {ASSET_CREDITS.map((c) => (
               <li key={c.name}>
-                <a href={c.href} target="_blank" rel="noopener noreferrer">
-                  {c.name}
-                </a>{" "}
-                by {c.creator} · <span>{c.licence}</span>
+                <a href={c.href} target="_blank" rel="noopener noreferrer">{c.name}</a> by {c.creator} · {c.licence}
               </li>
             ))}
           </ul>
-        </div>
-
-        <div className="footer-bottom">
-          <p>SYGNAL · Technical Lead: Dev Chalana · Team: Raunak Srivastava, Saima Akhtar, Roushan Kumar</p>
-          <p>Simulated demonstration · No live AWS backend active</p>
-        </div>
+        </details>
+      </div>
+      <div className="fx-mark" aria-hidden>
+        <svg width="0" height="0" style={{ position: "absolute" }}>
+          <filter id="fx-paint" x="-5%" y="-10%" width="110%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="3" seed="7" result="warp" />
+            <feDisplacementMap in="SourceGraphic" in2="warp" scale="16" xChannelSelector="R" yChannelSelector="G" result="rough" />
+            <feTurbulence type="fractalNoise" baseFrequency="0.7 0.05" numOctaves="2" seed="3" result="dry" />
+            <feColorMatrix in="dry" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  9 0 0 0 -2.9" result="mask" />
+            <feComposite in="rough" in2="mask" operator="in" />
+          </filter>
+        </svg>
+        <span className="fx-word">SYGNAL</span>
       </div>
     </footer>
   );

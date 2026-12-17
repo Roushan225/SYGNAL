@@ -39,32 +39,6 @@ html.lenis body {
   display: block;
 }
 
-/* fog cover while the cars load */
-.cover {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  background: var(--fog);
-  display: grid;
-  place-items: center;
-  transition: opacity 1.4s ease 0.2s;
-  pointer-events: none;
-}
-.cover span {
-  font-family: var(--font-display), serif;
-  font-size: 1.4rem;
-  color: var(--ink-soft);
-  animation: breathe 2.4s ease-in-out infinite;
-}
-.cover.gone {
-  opacity: 0;
-}
-@keyframes breathe {
-  50% {
-    opacity: 0.35;
-  }
-}
-
 /* first screen */
 .intro {
   position: fixed;

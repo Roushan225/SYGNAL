@@ -25,7 +25,6 @@ export default function Story() {
   const canvasWrap = useRef<HTMLDivElement>(null);
   const intro = useRef<HTMLDivElement>(null);
   const hint = useRef<HTMLDivElement>(null);
-  const cover = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLDivElement>(null);
   const readoutNum = useRef<HTMLSpanElement>(null);
   const sys = useRef<HTMLDivElement>(null);
@@ -192,9 +191,7 @@ export default function Story() {
     };
     raf = requestAnimationFrame(loop);
 
-    const onReady = () => {
-      if (cover.current) cover.current.classList.add("gone");
-    };
+    const onReady = () => {};
     if (story.ready) onReady();
     story.listeners.add(onReady);
 
@@ -211,10 +208,6 @@ export default function Story() {
     <section className="story-section" aria-label="Interactive 3D highway fog simulation">
       <div ref={canvasWrap} className="stage">
         <Scene />
-      </div>
-
-      <div ref={cover} className="cover" aria-hidden>
-        <span>Fog is lifting</span>
       </div>
 
       <div ref={intro} className="intro">

@@ -9,6 +9,36 @@ import { densityFor, lerp, setReady, smooth, story, visibilityAt } from "@/lib/p
 
 useGLTF.setDecoderPath("/draco/");
 
+// Distance driven (metres) at each scroll position. Steady at first, easing slower once the camera lifts so the
+// car is still far from the crash when the warning arrives, then braking to a stop after the warning.
+const TRAVEL = (() => {
+  const N = 2000;
+  const t = new Float32Array(N + 1);
+  const sm = (a: number, b: number, x: number) => {
+    const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  };
+  for (let i = 1; i <= N; i++) {
+    const p = (i - 0.5) / N;
+    const speed = (700 - 313 * sm(0.6, 0.68, p)) * (1 - Math.min(1, Math.max(0, (p - 0.93) / 0.05)));
+    t[i] = t[i - 1] + speed / N;
+  }
+  return t;
+})();
+function travelAt(p: number) {
+  const x = Math.min(1, Math.max(0, p)) * (TRAVEL.length - 1);
+  const i = Math.floor(x);
+  return TRAVEL[i] + (TRAVEL[Math.min(i + 1, TRAVEL.length - 1)] - TRAVEL[i]) * (x - i);
+}
+// Maps the scroll position to the story position. The plain driving is shortened so the top view comes earlier;
+// 42% of the scroll now reaches the point that used to be at 62%.
+const LIFT_AT = 0.42;
+function warp(sc: number) {
+  return sc <= LIFT_AT ? (sc / LIFT_AT) * 0.62 : 0.62 + (sc - LIFT_AT) * (0.38 / (1 - LIFT_AT));
+}
+const STOP_GAP = 130; // metres short of the crash when the car has stopped
+const CRASH_C0 = travelAt(1) + STOP_GAP;
+
 const FOG = new THREE.Color("#b9c3ca"); // early-morning fog, pale cool grey
 const LANES = [-3.6, 0, 3.6];
 const ROAD_W = 11.4;
@@ -412,12 +442,12 @@ function TrafficCar({ t, idx }: { t: Traffic; idx?: number }) {
 
 // The crash is shown compressed: really about 500 m ahead, drawn closer so it fits the shot.
 function crashDistance() {
-  return 725 - story.travel; // 60 m once the car has braked to a stop
+  return CRASH_C0 - story.travel;
 }
 const CRASH_POS = new THREE.Vector3();
 const TOWER_X = 24;
 
-const TOWER_Z0 = 720; // metres ahead of the start, fixed in the world like the trees
+const TOWER_Z0 = travelAt(0.8) + 150; // metres ahead of the start, fixed in the world like the trees
 const TOWER_A = new THREE.Vector3(TOWER_X, 0, -TOWER_Z0);
 const HERO_POS = new THREE.Vector3(LANES[1], 2.6, 0);
 
@@ -608,11 +638,49 @@ function fitBuilding(source: THREE.Object3D, footprint: number, tone: string) {
   });
   const g = new THREE.Group();
   g.add(c);
-  g.scale.setScalar(footprint / Math.max(size.x, size.z));
+  const k = footprint / Math.max(size.x, size.z);
+  g.scale.setScalar(k);
+  g.userData.h = size.y * k;
+  g.userData.d = size.z * k;
   return g;
 }
 
+// The Veil mark: three layers of fog over a dark tile, with the name beneath. Drawn in code so it needs no file.
+function useVeilLogo() {
+  return useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#1d2830";
+    g.beginPath();
+    g.roundRect(0, 0, 512, 512, 56);
+    g.fill();
+    const rows: [number, number, number][] = [
+      [150, 300, 1],
+      [210, 360, 0.7],
+      [270, 260, 0.45],
+    ];
+    rows.forEach(([y, w, a]) => {
+      g.fillStyle = `rgba(255,243,223,${a})`;
+      g.beginPath();
+      g.roundRect(256 - w / 2, y - 22, w, 44, 22);
+      g.fill();
+    });
+    const face = getComputedStyle(document.body).getPropertyValue("--font-display") || "serif";
+    g.fillStyle = "#fff3df";
+    g.font = `128px ${face}, serif`;
+    g.textAlign = "center";
+    g.textBaseline = "alphabetic";
+    g.fillText("Veil", 256, 440);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }, []);
+}
+
 function DataCenter() {
+  const logo = useVeilLogo();
   const gltfs = useGLTF(DC_FILES);
   const root = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Sprite>(null);
@@ -649,6 +717,11 @@ function DataCenter() {
           <primitive object={pt.g} />
         </group>
       ))}
+      {/* the Veil logo, upright on the face of the main building that the cars come towards */}
+      <mesh position={[0, (parts[0].g.userData.h as number) * 0.62, (parts[0].g.userData.d as number) / 2 + 0.4]} renderOrder={2}>
+        <planeGeometry args={[12, 12]} />
+        <meshBasicMaterial map={logo} toneMapped={false} />
+      </mesh>
       <sprite ref={glow} position={[0, 22, 0]} scale={[46, 30, 1]}>
         <spriteMaterial map={tex} color="#8fd6ff" blending={THREE.AdditiveBlending} transparent depthWrite={false} fog={false} opacity={0} />
       </sprite>
@@ -656,27 +729,7 @@ function DataCenter() {
   );
 }
 
-// One ring leaves the tower. A car flashes the moment the ring reaches it.
-const WAVE_RADIUS = 215;
-function Wave() {
-  const ring = useRef<THREE.Mesh>(null);
-  useFrame(() => {
-    if (!ring.current) return;
-    const t = Math.min(1, Math.max(0, (story.p - WAVE_A) / (WAVE_B - WAVE_A)));
-    const on = smooth(WAVE_A, WAVE_A + 0.006, story.p) * (1 - smooth(0.945, 0.965, story.p));
-    ring.current.visible = on > 0.01;
-    ring.current.position.set(TOWER_X, 1.2, TOWER_A.z);
-    ring.current.scale.setScalar(4 + t * WAVE_RADIUS);
-    (ring.current.material as THREE.MeshBasicMaterial).opacity = 0.75 * on * (1 - 0.6 * t);
-  });
-  return (
-    <mesh ref={ring} rotation-x={-Math.PI / 2} visible={false} renderOrder={3}>
-      <ringGeometry args={[0.965, 1, 128]} />
-      <meshBasicMaterial color="#d7f1ff" transparent depthWrite={false} fog={false} side={THREE.DoubleSide} />
-    </mesh>
-  );
-}
-
+// A car flashes when the warning's dot reaches it. Cars further from the tower get it a moment later.
 function Flash({ at }: { at: () => THREE.Vector3 }) {
   const sp = useRef<THREE.Sprite>(null);
   const tex = useGlowTexture();
@@ -684,11 +737,10 @@ function Flash({ at }: { at: () => THREE.Vector3 }) {
     if (!sp.current) return;
     const pos = at();
     sp.current.position.copy(pos);
-    const radius = 4 + Math.min(1, Math.max(0, (story.p - WAVE_A) / (WAVE_B - WAVE_A))) * WAVE_RADIUS;
     const d = Math.hypot(pos.x - TOWER_X, pos.z - TOWER_A.z);
-    // bright as the ring passes, then settles to a soft glow
-    const since = radius - d;
-    const k = since < 0 ? 0 : 0.35 + 0.65 * Math.exp(-since / 14);
+    const arrive = WAVE_A + 0.012 + d * 0.00012;
+    const since = story.p - arrive;
+    const k = since < 0 ? 0 : 0.35 + 0.65 * Math.exp(-since / 0.008);
     sp.current.visible = k > 0.02;
     sp.current.scale.setScalar(9 * (0.7 + 0.3 * k));
     (sp.current.material as THREE.SpriteMaterial).opacity = k * (1 - smooth(0.965, 0.985, story.p));
@@ -726,8 +778,11 @@ function Signals() {
       {/* 2. tower -> Veil: one strong line. 3. Veil -> tower: one line back */}
       <Link from={topA} to={roof} color="#8fd6ff" a={TO_VEIL_A} b={TO_VEIL_A + 0.02} width={3} strength={0.95} speedDot={0.8} fade={[BACK_A, BACK_A + 0.02, 0.15]} />
       <Link from={roof} to={topA} color="#b6f0c8" a={BACK_A} b={BACK_A + 0.015} width={3} strength={0.95} speedDot={0.9} />
-      {/* 4. warning goes out: one ring from the tower, each car flashes as it arrives */}
-      <Wave />
+      {/* 4. warning goes out the same way the data came in: dotted lines and dots from the tower to each car */}
+      <Link from={topA} to={() => HERO_POS.set(LANES[1], 3 * story.carScale, 0)} color="#9fdcff" a={WAVE_A} b={WAVE_A + 0.012} speedDot={0.5} />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <Link key={"w" + i} from={topA} to={() => TRAFFIC_POS[i]} color="#9fdcff" a={WAVE_A + i * 0.003} b={WAVE_A + 0.012 + i * 0.003} speedDot={0.45 + i * 0.03} />
+      ))}
       <Flash at={() => HERO_POS.set(LANES[1], 3 * story.carScale, 0)} />
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <Flash key={i} at={() => TRAFFIC_POS[i]} />
@@ -768,12 +823,11 @@ function Rig() {
   useFrame((_, dt) => {
     // smooth the scroll value so the shot glides and never jerks
     const k = 1 - Math.exp(-dt * 6);
-    story.p += (story.target - story.p) * k;
+    story.p += (warp(story.target) - story.p) * k;
     const p = story.p;
 
     // distance driven: steady, then the car brakes to a stop once the warning arrives
-    const brake = Math.min(1, Math.max(0, (p - 0.93) / 0.05));
-    story.travel = 700 * (Math.min(p, 0.93) + 0.02 * (2 * brake - brake * brake));
+    story.travel = travelAt(p);
 
     const a = smooth(0, 0.18, p); // intro push-in
     const l = smooth(0.62, 0.78, p); // camera lifts for the reveal
@@ -782,10 +836,10 @@ function Rig() {
 
     const px = lerp(4.2, 0, a), py = lerp(3.4, 1.7, a), pz = lerp(15, 6.6, a);
     const bob = Math.sin(story.travel * 1.3) * 0.012 * (1 - l) * smooth(0.18, 0.26, p);
-    camera.position.set(lerp(px, -34, l), lerp(py, 84, l) + bob, lerp(pz, 50, l));
-    look.set(lerp(lerp(0.4, 0, a), 8, l), lerp(lerp(1.2, 1.1, a), 0, l), lerp(lerp(-4, -14, a), -90, l));
+    camera.position.set(lerp(px, -34, l), lerp(py, 104, l) + bob, lerp(pz, 70, l));
+    look.set(lerp(lerp(0.4, 0, a), 8, l), lerp(lerp(1.2, 1.1, a), 0, l), lerp(lerp(-4, -14, a), -75, l));
     camera.lookAt(look);
-    (camera as THREE.PerspectiveCamera).fov = lerp(lerp(34, 46, a), 50, l);
+    (camera as THREE.PerspectiveCamera).fov = lerp(lerp(34, 46, a), 56, l);
     camera.updateProjectionMatrix();
 
     const fog = scene.fog as THREE.FogExp2;

@@ -16,7 +16,7 @@ export default function Team() {
               SYGNAL is developed by a four-person student/builder team focused on highway visibility safety and zero-app emergency alerts.
             </p>
             <p className="ed-sublead">
-              Only verified team roles are listed below; individual social profiles and institutional details can be added in <code>src/data/team.ts</code>.
+              Only verified team roles are listed below; individual social profiles and institutional details can be added in <code>frontend/src/data/team.ts</code>.
             </p>
           </div>
         </div>

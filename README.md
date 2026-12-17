@@ -58,36 +58,44 @@ Instead of relying on drivers spotting tail lights inside a 30 m fog bank or che
 
 ---
 
-## 6. Project Structure
+## 6. Project Structure (Monorepo: `frontend/` + `backend/`)
 
 ```text
 SYGNAL/
-├── public/
-│   ├── draco/                  # Draco WASM/JS decoder for compressed GLB models
-│   └── models/                 # Third-party 3D models (cars, trees, tower, city kit)
-├── src/
-│   ├── app/
-│   │   ├── globals.css         # Editorial, responsive, and 3D overlay styles
-│   │   ├── layout.tsx          # Root metadata & Geist / Instrument Serif fonts
-│   │   └── page.tsx            # Single-page flow combining Hero, 3D Demo, and sections
-│   ├── components/
-│   │   ├── Hero.tsx            # Marketing hero, responsive nav, GSAP road visual
-│   │   ├── Story.tsx           # Scroll-driven 3D story controller & DOM overlays
-│   │   ├── Scene.tsx           # Three.js / R3F highway scene, traffic, signals, camera rig
-│   │   ├── Problem.tsx         # Stopping-distance visual & cited MoRTH/PIB/news evidence
-│   │   ├── HowItWorks.tsx      # Interactive 7-step flow & transparent AWS blueprint
-│   │   ├── Team.tsx            # Verified hackathon team cards
-│   │   ├── Contact.tsx         # Collaboration & GitHub feedback links
-│   │   ├── HonestClose.tsx     # What works now / What is simulated / What comes next
-│   │   └── Footer.tsx          # Navigation & third-party 3D asset credits
-│   ├── data/
-│   │   └── team.ts             # Verified team members and project links
-│   └── lib/
-│       ├── audio.ts            # Procedural WebAudio engine sound, chime, speech alert
-│       └── progress.ts         # Shared mutable scroll state (no React re-renders on scroll)
+├── frontend/                   # Next.js 16 web app & 3D simulation (independent root)
+│   ├── public/
+│   │   ├── draco/              # Draco WASM/JS decoder for compressed GLB models
+│   │   └── models/             # Third-party 3D models (cars, trees, tower, city kit)
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── globals.css     # Editorial, responsive, and 3D overlay styles
+│   │   │   ├── layout.tsx      # Root metadata & Geist / Instrument Serif fonts
+│   │   │   └── page.tsx        # Single-page flow combining Hero, 3D Demo, and sections
+│   │   ├── components/
+│   │   │   ├── Hero.tsx        # Marketing hero, responsive nav, GSAP road visual
+│   │   │   ├── Story.tsx       # Scroll-driven 3D story controller & DOM overlays
+│   │   │   ├── Scene.tsx       # Three.js / R3F highway scene, traffic, signals, camera rig
+│   │   │   ├── Problem.tsx     # Stopping-distance visual & cited MoRTH/PIB/news evidence
+│   │   │   ├── HowItWorks.tsx  # Interactive 7-step flow & transparent AWS blueprint
+│   │   │   ├── Team.tsx        # Verified hackathon team cards
+│   │   │   ├── Contact.tsx     # Collaboration & GitHub feedback links
+│   │   │   ├── HonestClose.tsx # What works now / What is simulated / What comes next
+│   │   │   └── Footer.tsx      # Navigation & third-party 3D asset credits
+│   │   ├── data/
+│   │   │   └── team.ts         # Verified team members and project links
+│   │   └── lib/
+│   │       ├── audio.ts        # Procedural WebAudio engine sound, chime, speech alert
+│   │       └── progress.ts     # Shared mutable scroll state (no React re-renders on scroll)
+│   ├── AGENTS.md               # Next.js 16 agent rules & version-matched docs pointer
+│   ├── eslint.config.mjs
+│   ├── next.config.ts
+│   ├── package.json
+│   └── tsconfig.json
+├── backend/                    # Reserved root for independent AWS backend & IaC deployment
+│   └── README.md
 ├── CREDITS.md                  # Verified asset creators, source URLs, and licence flags
 ├── HANDOVER.md                 # Engineering handover notes & open architectural concerns
-└── package.json
+└── README.md
 ```
 
 ---
@@ -97,7 +105,8 @@ SYGNAL/
 Requires **Node.js 20.9+** (tested on Node 26.13.0) and npm.
 
 ```bash
-# 1. Install dependencies
+# 1. Install frontend dependencies
+cd frontend
 npm install
 
 # 2. Start the development server
@@ -106,23 +115,25 @@ npm run dev -- -p 4300
 
 Open `http://localhost:4300` in your browser.
 
-> **Tip if dev styles look stale:** Stop the dev server, delete `.next`, and run `npm run dev -- -p 4300` again.
+> **AWS Amplify / frontend deployment:** Set the app/monorepo root directory to `frontend`.
+> **Tip if dev styles look stale:** Stop the dev server, delete `frontend/.next`, and run `npm run dev -- -p 4300` again.
 
 ---
 
 ## 8. Environment Variables
 
-No environment variables or API keys are required to run the current frontend application and 3D simulation locally.
+No environment variables or API keys are required to run the current `frontend/` simulation locally.
 
-Future backend integration with AWS (`IoT Core`, `Kinesis`, `Lambda`, `Location Service`, `DynamoDB`, `EventBridge`, `Polly`) will require server-side AWS configuration (target regions `ap-south-1` / `ap-south-2`) outside the client bundle.
+Future backend integration with AWS (`IoT Core`, `Kinesis`, `Lambda`, `Location Service`, `DynamoDB`, `EventBridge`, `Polly`) will live in `backend/` and expose endpoints configured via `frontend/.env.local` (for example `NEXT_PUBLIC_*` client variables or server-side AWS config outside the client bundle).
 
 ---
 
 ## 9. Testing & Verification
 
-Run the static and build checks after edits:
+Run the static and build checks from `frontend/` after edits:
 
 ```bash
+cd frontend
 npx tsc --noEmit   # TypeScript type-check
 npm run lint       # ESLint (Next.js + React + TypeScript rules)
 npm run build      # Production Next.js build

@@ -1638,78 +1638,11 @@ html.lenis body {
   outline-offset: 2px;
 }
 
-/* ---------- Honest Close (Midnight Ledger) ---------- */
-.status-section {
-  background: var(--midnight);
-  color: #eef3f9;
-  border-top-color: var(--border-dark);
-}
-.status-section .ed-eyebrow {
-  color: #88b0ff;
-}
-.status-section .ed-lead {
-  color: #eef3f9;
-}
-.status-section .ed-sublead {
-  color: var(--muted-dark);
-}
-.status-ledger {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(1.5rem, 3vw, 2.25rem);
-}
-.status-col {
-  background: var(--midnight-card);
-  border: 1px solid var(--border-dark);
-  border-top: 3px solid var(--blue-electric);
-  border-radius: 14px;
-  padding: 1.65rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-}
-.status-col-verified {
-  border-top-color: var(--emerald);
-}
-.status-col-simulated {
-  border-top-color: var(--amber);
-}
-.status-col-roadmap {
-  border-top-color: var(--blue-electric);
-}
-.status-col-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.65rem;
-}
-.status-col-head h3 {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #ffffff;
-}
-.status-col ul {
-  margin: 0;
-  padding-left: 1.15rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  font-size: 0.92rem;
-  line-height: 1.55;
-  color: #cbd8e8;
-}
-.status-col code {
-  font-size: 0.84rem;
-  color: #9ec0ff;
-}
-
 @media (max-width: 1024px) {
   .team-roster {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .contact-band,
-  .status-ledger {
+  .contact-band {
     grid-template-columns: 1fr;
   }
 }

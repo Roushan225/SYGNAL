@@ -83,7 +83,6 @@ export default function Footer() {
               <ul>
                 <li><a href="#team" onClick={(e) => { e.preventDefault(); navigateTo("#team"); }}>Team</a></li>
                 <li><a href="#contact" onClick={(e) => { e.preventDefault(); navigateTo("#contact"); }}>Contact</a></li>
-                <li><a href="#status" onClick={(e) => { e.preventDefault(); navigateTo("#status"); }}>Implementation Status</a></li>
                 <li><a href={PROJECT_LINKS.githubRepo} target="_blank" rel="noopener noreferrer">GitHub ↗</a></li>
               </ul>
             </div>

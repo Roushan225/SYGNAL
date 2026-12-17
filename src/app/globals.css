@@ -406,7 +406,7 @@ html.lenis body {
 .hero-fog {
   position: absolute;
   inset: 0;
-  background: rgba(238, 241, 243, 0.8);
+  background: rgba(222, 229, 234, 0.82);
   backdrop-filter: blur(9px);
   -webkit-backdrop-filter: blur(9px);
   -webkit-mask-image: radial-gradient(circle clamp(110px, 15vw, 190px) at var(--x) var(--y), transparent 0, transparent 45%, #000 100%);

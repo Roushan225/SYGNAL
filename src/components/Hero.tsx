@@ -69,8 +69,8 @@ export default function Hero() {
 
       <div ref={pic} className="hero-pic rise" style={{ ["--d" as string]: "0.2s" }} role="img" aria-label="A foggy highway at dawn. Three cars ahead, the furthest one stopped with its hazard lights on.">
         <svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" aria-hidden>
-          <rect width="600" height="800" fill="#dfe6ea" />
-          <rect width="600" height="330" fill="#e9eef1" />
+          <rect width="600" height="800" fill="#cfd8de" />
+          <rect width="600" height="330" fill="#dbe3e8" />
           {/* verges and road */}
           <polygon points="0,800 0,330 600,330 600,800" fill="#9fb0a4" />
           <polygon points="40,800 262,330 338,330 560,800" fill="#56626b" />

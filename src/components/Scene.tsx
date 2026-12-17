@@ -121,6 +121,9 @@ function buildSide() {
     rails.push(m.clone().compose(new THREE.Vector3(-ROAD_W / 2 - 0.5, 0.45, z), q, one));
     rails.push(m.clone().compose(new THREE.Vector3(ROAD_W / 2 + 0.5, 0.45, z), q, one));
   }
+  // the tower stands in a small clearing inside the wood: its pattern coordinate is its world distance modulo the pattern length
+  const tz = -(TOWER_Z0 % SIDE_LEN);
+  const nearTower = (x: number, z: number, r: number) => Math.hypot(x - TOWER_X, z - tz) < r;
   // a dense wood on both sides: rows of trees from the verge out to the fog
   for (const side of [-1, 1]) {
     for (let row = 0; row < 12; row++) {
@@ -128,11 +131,24 @@ function buildSide() {
         if (rnd() < 0.1) continue;
         const x = side * (ROAD_W / 2 + 5 + row * 5.2 + (rnd() - 0.5) * 3.5);
         const zz = z - rnd() * 3;
+        if (nearTower(x, zz, 7)) continue;
         const kind = Math.floor(rnd() * TREE_FILES.length);
         const h = (row < 2 ? 6 : 8) + rnd() * 7; // taller further back, so the wood has depth
         e.set(0, rnd() * Math.PI * 2, 0);
         q.setFromEuler(e);
         trees[kind].push(m.clone().compose(new THREE.Vector3(x, 0, zz), q.clone(), new THREE.Vector3(h * (0.85 + rnd() * 0.4), h, h * (0.85 + rnd() * 0.4))));
+      }
+    }
+    // tall trees ringed around the tower so it stands inside the jungle
+    if (side === 1) {
+      for (let k = 0; k < 14; k++) {
+        const ang = (k / 14) * Math.PI * 2 + rnd() * 0.3;
+        const r = 9 + rnd() * 3;
+        const kind = Math.floor(rnd() * TREE_FILES.length);
+        const h = 13 + rnd() * 6;
+        e.set(0, rnd() * Math.PI * 2, 0);
+        q.setFromEuler(e);
+        trees[kind].push(m.clone().compose(new THREE.Vector3(TOWER_X + Math.cos(ang) * r, 0, tz + Math.sin(ang) * r), q.clone(), new THREE.Vector3(h * 0.9, h, h * 0.9)));
       }
     }
     // far forest, bigger trees on a wider spacing, so the overview has no bare ground out to the edge
@@ -337,15 +353,17 @@ function Hero() {
 
 type Traffic = { url: string; lane: number; d0: number; v: number; length: number; flip?: boolean };
 
+// Every car in a lane drives at the same speed, so cars never pass through each other.
+// Distances are metres ahead of the hero at the start. All lanes are a little slower than the hero,
+// so cars drift back slowly and end up queueing behind the crash.
 const TRAFFIC: Traffic[] = [
-  { url: "/models/rolls-royce.glb", lane: LANES[0], d0: 26, v: 1.0, length: 5.2 },
-  { url: "/models/camaro-zl1.glb", lane: LANES[2], d0: 40, v: 1.03, length: 4.8, flip: true },
-  { url: "/models/car-ignition.glb", lane: LANES[1], d0: 62, v: 0.99, length: 4.4 },
-  { url: "/models/camaro-zl1.glb", lane: LANES[0], d0: 88, v: 1.02, length: 4.8, flip: true },
-  { url: "/models/rolls-royce.glb", lane: LANES[2], d0: 112, v: 0.98, length: 5.2 },
-  { url: "/models/car-ignition.glb", lane: LANES[0], d0: 138, v: 1.0, length: 4.4 },
+  { url: "/models/rolls-royce.glb", lane: LANES[0], d0: 34, v: 0.97, length: 5.2 },
+  { url: "/models/camaro-zl1.glb", lane: LANES[0], d0: 62, v: 0.97, length: 4.8, flip: true },
+  { url: "/models/car-ignition.glb", lane: LANES[1], d0: 30, v: 0.985, length: 4.4 },
+  { url: "/models/rolls-royce.glb", lane: LANES[1], d0: 55, v: 0.985, length: 5.2 },
+  { url: "/models/camaro-zl1.glb", lane: LANES[2], d0: 38, v: 0.96, length: 4.8, flip: true },
+  { url: "/models/car-ignition.glb", lane: LANES[2], d0: 62, v: 0.96, length: 4.4 },
 ];
-const WRAP = 170;
 
 const TRAFFIC_POS = [0, 1, 2, 3].map(() => new THREE.Vector3());
 
@@ -355,7 +373,7 @@ function TrafficCar({ t, idx }: { t: Traffic; idx?: number }) {
   const prep = useMemo(() => prepare(gltf.scene, t.length), [gltf, t.length]);
   useFrame(() => {
     if (!ref.current) return;
-    const d = ((t.d0 + (t.v - 1) * story.travel + 20) % WRAP + WRAP) % WRAP - 20;
+    const d = t.d0 + (t.v - 1) * story.travel;
     ref.current.position.set(t.lane, 0, -d);
     ref.current.scale.setScalar(story.carScale);
     if (idx !== undefined) {
@@ -375,11 +393,12 @@ function TrafficCar({ t, idx }: { t: Traffic; idx?: number }) {
 
 // The crash is shown compressed: really about 500 m ahead, drawn closer so it fits the shot.
 function crashDistance() {
-  return 260 - 150 * smooth(0.8, 0.92, story.p);
+  return 686.5 - story.travel; // 60 m once the car has braked to a stop
 }
 const CRASH_POS = new THREE.Vector3();
-const TOWER_A = new THREE.Vector3(30, 0, -70);
-const TOWER_B = new THREE.Vector3();
+const TOWER_X = 24;
+const TOWER_Z0 = 660; // metres ahead of the start, fixed in the world like the trees
+const TOWER_A = new THREE.Vector3(TOWER_X, 0, -TOWER_Z0);
 const HERO_POS = new THREE.Vector3(LANES[1], 2.6, 0);
 
 // A label's position in the 3D scene, projected to the screen every frame. The text itself is drawn in Story.
@@ -395,14 +414,14 @@ function Tag({ id, position, at }: { id: string; position?: [number, number, num
   return <group ref={ref} position={position} />;
 }
 
+// spaced so no two cars overlap
 const CRASH_CARS = [
-  { url: "/models/rolls-royce.glb", lane: -3.6, dz: 0, yaw: 0.35, length: 5.2, flip: false },
-  { url: "/models/camaro-zl1.glb", lane: 0, dz: -3, yaw: -0.5, length: 4.8, flip: true },
-  { url: "/models/car-ignition.glb", lane: 3.6, dz: 2, yaw: 0.2, length: 4.4, flip: false },
-  { url: "/models/camaro-zl1.glb", lane: -1.4, dz: -9, yaw: 1.1, length: 4.8, flip: true },
-  { url: "/models/rolls-royce.glb", lane: 2, dz: -11, yaw: -0.3, length: 5.2, flip: false },
-  { url: "/models/car-ignition.glb", lane: -3.8, dz: -8, yaw: 0.8, length: 4.4, flip: false },
-  { url: "/models/camaro-zl1.glb", lane: 3.4, dz: -14, yaw: -0.9, length: 4.8, flip: true },
+  { url: "/models/rolls-royce.glb", lane: -3.8, dz: 0, yaw: 0.3, length: 5.2, flip: false },
+  { url: "/models/camaro-zl1.glb", lane: 0.2, dz: -5, yaw: -0.4, length: 4.8, flip: true },
+  { url: "/models/car-ignition.glb", lane: 3.8, dz: 1, yaw: 0.2, length: 4.4, flip: false },
+  { url: "/models/camaro-zl1.glb", lane: -3.6, dz: -12, yaw: 1.0, length: 4.8, flip: true },
+  { url: "/models/rolls-royce.glb", lane: 3.8, dz: -11, yaw: -0.3, length: 5.2, flip: false },
+  { url: "/models/car-ignition.glb", lane: 0, dz: -19, yaw: 0.7, length: 4.4, flip: false },
 ];
 
 function Hazard({ p }: { p: Prepared }) {
@@ -435,7 +454,7 @@ function CrashCar({ c }: { c: (typeof CRASH_CARS)[number] }) {
   const prep = useMemo(() => prepare(gltf.scene, c.length), [gltf, c.length]);
   useFrame(() => {
     if (!ref.current) return;
-    ref.current.position.set(c.lane, 0, -crashDistance() + c.dz);
+    ref.current.position.set(c.lane * story.carScale, 0, -crashDistance() + c.dz * story.carScale);
     ref.current.scale.setScalar(story.carScale);
   });
   return (
@@ -458,7 +477,7 @@ function Crash() {
   );
 }
 
-function TowerModel({ at, getPos }: { at: THREE.Vector3; getPos?: boolean }) {
+function TowerModel() {
   const gltf = useGLTF("/models/radio-tower.glb");
   const ref = useRef<THREE.Group>(null);
   const obj = useMemo(() => {
@@ -474,35 +493,30 @@ function TowerModel({ at, getPos }: { at: THREE.Vector3; getPos?: boolean }) {
   }, [gltf]);
   useFrame(() => {
     if (!ref.current) return;
-    if (getPos) ref.current.position.set(at.x, 0, -crashDistance() - 14);
-    else ref.current.position.copy(at);
+    // fixed in the world: it moves past with the trees, never against them
+    TOWER_A.z = -TOWER_Z0 + story.travel;
+    ref.current.position.set(TOWER_X, 0, TOWER_A.z);
     ref.current.scale.setScalar(1 + 0.9 * story.lift);
-    ref.current.visible = story.p > 0.55;
+    ref.current.visible = story.p > 0.5;
   });
   return (
-    <group ref={ref} position={at}>
+    <group ref={ref}>
       <primitive object={obj} />
     </group>
   );
 }
 
 function Towers() {
-  useFrame(() => {
-    TOWER_B.set(-30, 0, -crashDistance() - 14);
-  });
-  const s = () => 1 + 0.9 * story.lift;
-  void s;
+  const tmp = useMemo(() => new THREE.Vector3(), []);
   return (
     <>
-      <TowerModel at={TOWER_A} />
-      <TowerModel at={TOWER_B} getPos />
-      <Tag id="towerA" position={[TOWER_A.x, 34 * (1 + 0.9 * story.lift), TOWER_A.z]} />
+      <TowerModel />
+      <Tag id="towerA" at={() => tmp.set(TOWER_X, 36 * (1 + 0.9 * story.lift), TOWER_A.z)} />
     </>
   );
 }
 
 const TOP_A = new THREE.Vector3();
-const TOP_B = new THREE.Vector3();
 const TOP_C = new THREE.Vector3();
 
 function Link({ from, to, color, a, b, speedDot = 0.5 }: { from: () => THREE.Vector3; to: () => THREE.Vector3; color: string; a: number; b: number; speedDot?: number }) {
@@ -539,8 +553,7 @@ function Link({ from, to, color, a, b, speedDot = 0.5 }: { from: () => THREE.Vec
 }
 
 function Signals() {
-  const topA = () => TOP_A.set(TOWER_A.x, 22 * (1 + 0.9 * story.lift), TOWER_A.z);
-  const topB = () => TOP_B.set(TOWER_B.x, 22 * (1 + 0.9 * story.lift), TOWER_B.z);
+  const topA = () => TOP_A.set(TOWER_X, 24 * (1 + 0.9 * story.lift), TOWER_A.z);
   return (
     <>
       <Link from={() => HERO_POS.set(LANES[1], 3 * story.carScale, 0)} to={topA} color="#ffcc66" a={0.72} b={0.76} />
@@ -550,15 +563,15 @@ function Signals() {
       {[0, 1, 2].map((i) => (
         <Link
           key={"s" + i}
-          from={() => CRASH_POS.set(CRASH_CARS[i].lane, 3 * story.carScale, -crashDistance() + CRASH_CARS[i].dz)}
-          to={topB}
+          from={() => CRASH_POS.set(CRASH_CARS[i].lane * story.carScale, 3 * story.carScale, -crashDistance() + CRASH_CARS[i].dz * story.carScale)}
+          to={topA}
           color="#ff5a3c"
           a={0.78 + i * 0.01}
           b={0.82 + i * 0.01}
           speedDot={0.3 + i * 0.05}
         />
       ))}
-      <Tag id="towerB" at={() => TOP_C.set(TOWER_B.x, 44, TOWER_B.z)} />
+      <Tag id="towerB" at={() => TOP_C.set(0, 13 * story.carScale, -crashDistance() - 22)} />
     </>
   );
 }
@@ -602,10 +615,11 @@ function Rig() {
     const a = smooth(0, 0.18, p); // intro push-in
     const l = smooth(0.62, 0.78, p); // camera lifts for the reveal
     story.lift = l;
-    story.carScale = 1 + 2.4 * l;
+    story.carScale = 1 + 0.6 * l; // a little larger from above; any more and neighbouring lanes overlap
 
     const px = lerp(4.2, 0, a), py = lerp(3.4, 1.7, a), pz = lerp(15, 6.6, a);
-    camera.position.set(lerp(px, -66, l), lerp(py, 112, l), lerp(pz, 62, l));
+    const bob = Math.sin(story.travel * 1.3) * 0.012 * (1 - l) * smooth(0.18, 0.26, p);
+    camera.position.set(lerp(px, -50, l), lerp(py, 84, l) + bob, lerp(pz, 50, l));
     look.set(lerp(lerp(0.4, 0, a), 8, l), lerp(lerp(1.2, 1.1, a), 0, l), lerp(lerp(-4, -14, a), -105, l));
     camera.lookAt(look);
     (camera as THREE.PerspectiveCamera).fov = lerp(lerp(34, 46, a), 50, l);

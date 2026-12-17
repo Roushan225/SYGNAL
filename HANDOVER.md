@@ -2,6 +2,28 @@
 
 Veil (placeholder name) is a **fog crash early warning**: it notices traffic that has suddenly stopped on a highway in fog and warns the cars behind, with no app to install. This repo is the marketing site plus a scroll-driven 3D demo of the idea, built for the WeMakeDevs x AWS Winter Hacks. Submission closes **Sun 20 Dec, midnight IST**. Everything here is **simulated**: nothing on the page is real-world data from our own system, and it must stay labelled that way.
 
+## Current state (Thu 17 Dec 2026)
+
+**Built and working**
+- Marketing first screen with an animated road picture (`Hero.tsx`).
+- The full scroll-driven 3D demo (`Story.tsx`, `Scene.tsx`): fog drive, crash, top view, cars reporting to the tower, tower to the Veil data centre and back, warning out to the cars, phone alert with chime and a spoken English then Hindi line (browser voices, simulated; the plan is Amazon Polly), car brakes in time.
+- Wording now matches the team's design PDFs: warning 250 to 300 m or more before the queue tail, telecom delivery marked as roadmap, everything marked simulated.
+
+**Not built**
+- Problem section (use the figures from the Part 1 PDF: 10 to 12 vehicles plus 2 trucks at Nuh, Dec 2025, Business Today; signs and patrols as today's response, NHAI; a Dec 2024 government reply that IMD has no plans for a road fog warning system, PIB).
+- How it works (AWS services, state machine, measured timings only), Team, honest close, footer credits. The nav links for these do nothing yet.
+- The real detector on AWS and any measured numbers.
+
+**Open concerns from review (not yet handled)**
+1. Telecom position error can bleed across opposite carriageways or service roads: keep map matching, direction and a confidence score as a separate module. The design PDFs split by direction but do not mention confidence.
+2. The queue tail moves backward as cars pile up: add a sixth test scenario (growing queue, car arriving at 100 to 120 km/h). The demo does not show the warning zone growing yet.
+3. Check that all seven AWS services (IoT Core, Kinesis, Lambda, DynamoDB, EventBridge, Location Service, Polly) exist in ap-south-1 or ap-south-2, and measure real end-to-end delay before showing any timing.
+4. Present telecom as a pluggable adapter on the roadmap; the simulator feeds normalised events (id, position, speed, direction, timestamp).
+5. Show exactly what is automated: speed-collapse detection, warning zones updating as the queue grows, hands-free Hindi and English voice alerts.
+6. Label every slide measured, estimated or simulated, and prioritise one working end-to-end flow over extra features.
+
+**Naming:** the product name Veil is a placeholder and appears on the page and in the code. This repository is called SYGNAL.
+
 ## Run it
 
 ```bash

@@ -12,8 +12,8 @@ export default function Page() {
     <>
       <Hero />
       <main id="main-content">
-        <Story />
         <Problem />
+        <Story />
         <HowItWorks />
         <Team />
         <Contact />

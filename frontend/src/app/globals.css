@@ -8,6 +8,7 @@
 
 html {
   background: var(--fog);
+  overflow-x: clip;
 }
 
 body {
@@ -16,6 +17,7 @@ body {
   color: var(--ink);
   font-family: var(--font-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 /* Lenis */
@@ -345,12 +347,21 @@ html.lenis body {
 /* ---------- first screen: SYGNAL ---------- */
 :root {
   --paper: #ffffff;
+  --ivory: #f7f6f2;
   --navy: #0b1d33;
+  --midnight: #061120;
+  --midnight-card: #0c1c34;
   --blue: #2457d6;
+  --blue-electric: #3a76ff;
   --blue-dark: #1b44ab;
-  --tone: #f3f5f8;
-  --border: #dfe5ee;
+  --tone: #f2f4f8;
+  --border: #dde3ec;
+  --border-dark: rgba(164, 190, 228, 0.16);
   --muted: #4b5d73;
+  --muted-dark: #9cb0c9;
+  --amber: #eab349;
+  --emerald: #34c785;
+  --crimson: #ef5b4f;
 }
 
 .story-section {
@@ -535,7 +546,7 @@ html.lenis body {
 .hero-title {
   margin: 0;
   font-weight: 600;
-  font-size: clamp(2.8rem, 8.2vw, 9.2rem);
+  font-size: clamp(2.65rem, 7.2vw, 8.6rem);
   line-height: 0.95;
   letter-spacing: -0.05em;
 }

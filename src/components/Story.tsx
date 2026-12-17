@@ -13,9 +13,11 @@ const TRACK_VH = 1500;
 // text labels that follow things in the 3D scene: id, words, when they appear and fade
 const LABELS = [
   { id: "hero", text: "You are here", a: 0.64, b: 0.7, small: false },
-  { id: "coords", text: "28.1042 N, 76.9871 E · 92 km/h · north", a: 0.72, b: 0.76, small: true },
+  { id: "bc", text: "Warning sent to every phone near this road", a: 0.89, b: 0.905, small: false },
+  { id: "veil", text: "Veil engine: detects the stop", a: 0.82, b: 0.85, small: false },
+  { id: "coords", text: "28.1042 N, 76.9871 E · 92 km/h · north", a: 0.68, b: 0.72, small: true },
   { id: "crash", text: "Crash. Cars stopped, 500 m ahead", a: 0.66, b: 0.72, small: false },
-  { id: "towerA", text: "Cell tower", a: 0.7, b: 0.76, small: false },
+  { id: "towerA", text: "Cell tower", a: 0.66, b: 0.72, small: false },
   { id: "towerB", text: "Same position again and again · 0 km/h", a: 0.82, b: 0.86, small: true },
 ];
 
@@ -71,14 +73,14 @@ export default function Story() {
         const el = labelEls.current[l.id];
         const pos = story.labels[l.id];
         if (!el || !pos) return;
-        const vis = smooth(l.a, l.b, p) * (1 - smooth(0.93, 0.97, p)) * (pos.z < 1 ? 1 : 0);
+        const vis = smooth(l.a, l.b, p) * (1 - smooth(0.96, 0.985, p)) * (pos.z < 1 ? 1 : 0);
         el.style.opacity = String(vis);
         el.style.transform = `translate3d(${(pos.x * window.innerWidth).toFixed(1)}px, ${(pos.y * window.innerHeight).toFixed(1)}px, 0) translate(-50%, -100%)`;
       });
       // detection board: counts cars that stopped, then names what happened
       if (sys.current) {
         const t = clamp01((p - 0.8) / 0.08);
-        const show = smooth(0.79, 0.82, p) * (1 - smooth(0.93, 0.96, p));
+        const show = smooth(0.79, 0.82, p) * (1 - smooth(0.96, 0.985, p));
         sys.current.style.opacity = String(show);
         sys.current.style.transform = `translate3d(${(1 - show) * -30}px,0,0)`;
         const n = Math.min(3, Math.floor(t * 3.2));
@@ -96,14 +98,14 @@ export default function Story() {
       }
       // phone alert with sound: the chime plays once, when it arrives
       if (phone.current) {
-        const on = smooth(0.89, 0.91, p);
+        const on = smooth(0.925, 0.945, p);
         phone.current.style.opacity = String(on);
         phone.current.style.transform = `translate3d(0,${(1 - on) * -40}px,0)`;
-        if (p > 0.89 && !chimed) {
+        if (p > 0.925 && !chimed) {
           chimed = true;
           chime();
         }
-        if (p < 0.86) chimed = false;
+        if (p < 0.9) chimed = false;
       }
       raf = requestAnimationFrame(loop);
     };

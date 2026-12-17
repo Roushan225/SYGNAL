@@ -6,3 +6,4 @@
 - CAR Model by Ignition Labs (Sketchfab). Licence to be confirmed.
 - Tree Collection (Birch, Pine, Simple, Stylized) from Poly Pizza. Author and licence to be confirmed on the Poly Pizza page.
 - Radio tower by Poly by Google (Poly Pizza / Google Poly). Licence to be confirmed (Google Poly models were CC-BY).
+- City Kit (Large Building, Low Wide, Low Building, Small Building) used for the Veil data centre. Author and licence to be confirmed.

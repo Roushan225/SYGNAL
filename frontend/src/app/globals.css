@@ -1140,175 +1140,281 @@ html.lenis body {
   }
 }
 
-/* ---------- How It Works ---------- */
+/* ---------- How It Works (Midnight Engineering Console) ---------- */
+.how-section {
+  position: relative;
+  z-index: 40;
+  background: var(--midnight);
+  color: #eef3f9;
+  border-top: 1px solid var(--border-dark);
+  padding: clamp(4.5rem, 8vw, 7.5rem) clamp(1.25rem, 4vw, 3rem);
+}
+.how-section .ed-eyebrow {
+  color: #88b0ff;
+}
+.how-section .ed-lead {
+  color: #eef3f9;
+}
+.how-section .ed-sublead {
+  color: var(--muted-dark);
+}
 .how-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: 0.6rem;
   margin-bottom: 1.75rem;
 }
-.status-pill {
+.how-pill {
   display: inline-flex;
   align-items: center;
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   font-weight: 600;
-  padding: 0.3rem 0.75rem;
+  padding: 0.32rem 0.78rem;
   border-radius: 999px;
   border: 1px solid transparent;
 }
-.status-implemented {
-  background: #e3f3ea;
-  color: #125432;
-  border-color: #b7dfc8;
+.pill-implemented {
+  background: rgba(52, 199, 133, 0.14);
+  color: #7eeab7;
+  border-color: rgba(52, 199, 133, 0.35);
 }
-.status-simulated {
-  background: #fff2dc;
-  color: #7c4900;
-  border-color: #f3d098;
+.pill-simulated {
+  background: rgba(234, 179, 73, 0.14);
+  color: #ffd37d;
+  border-color: rgba(234, 179, 73, 0.35);
 }
-.status-planned {
-  background: #e7efff;
-  color: #1b44ab;
-  border-color: #c2d4ff;
+.pill-planned {
+  background: rgba(58, 118, 255, 0.16);
+  color: #9ec0ff;
+  border-color: rgba(58, 118, 255, 0.38);
 }
-.how-flow {
+
+.how-console {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.85rem;
-  margin-bottom: 1.5rem;
+  grid-template-columns: 0.42fr 0.58fr;
+  gap: clamp(1.25rem, 3vw, 2.25rem);
+  align-items: start;
+  margin-bottom: clamp(2.5rem, 5vw, 3.75rem);
 }
-.how-node {
-  position: relative;
-  text-align: left;
-  font: inherit;
-  background: var(--paper);
-  color: var(--navy);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1rem 0.9rem;
+.how-rail {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+}
+.how-rail-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 0.9rem;
+  text-align: left;
+  font: inherit;
+  color: #d2deec;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 0.95rem 1rem;
   cursor: pointer;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  transition: background 0.18s ease, border-color 0.18s ease;
 }
-.how-node:hover {
-  border-color: var(--blue);
-  transform: translateY(-2px);
+.how-rail-item:hover {
+  background: rgba(255, 255, 255, 0.035);
 }
-.how-node:focus-visible {
-  outline: 3px solid var(--navy);
+.how-rail-item.is-active {
+  background: var(--midnight-card);
+  border-color: rgba(58, 118, 255, 0.45);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+.how-rail-item:focus-visible {
+  outline: 2px solid #88b0ff;
   outline-offset: 2px;
 }
-.how-node.is-active {
-  border-color: var(--blue);
-  box-shadow: 0 10px 26px rgba(11, 29, 51, 0.08);
-  background: #fbfcff;
+.how-rail-marker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 0.28rem;
 }
-.how-node-top {
+.how-rail-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  z-index: 1;
+}
+.dot-implemented {
+  background: var(--emerald);
+  box-shadow: 0 0 0 4px rgba(52, 199, 133, 0.18);
+}
+.dot-simulated {
+  background: var(--amber);
+  box-shadow: 0 0 0 4px rgba(234, 179, 73, 0.18);
+}
+.dot-planned {
+  background: var(--blue-electric);
+  box-shadow: 0 0 0 4px rgba(58, 118, 255, 0.2);
+}
+.how-rail-line {
+  position: absolute;
+  top: 1.1rem;
+  bottom: -1.45rem;
+  width: 2px;
+  background: linear-gradient(180deg, rgba(136, 176, 255, 0.45), rgba(136, 176, 255, 0.14));
+}
+.how-rail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+.how-rail-meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 0.55rem;
 }
-.how-step-num {
-  font-size: 0.78rem;
+.how-rail-num {
+  font-size: 0.76rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--blue);
+  color: #88b0ff;
 }
-.how-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  padding: 0;
-}
-.how-dot.status-implemented {
-  background: #1c884f;
-  border: 0;
-}
-.how-dot.status-simulated {
-  background: #d98218;
-  border: 0;
-}
-.how-dot.status-planned {
-  background: #2457d6;
-  border: 0;
-}
-.how-node-layer {
+.how-rail-layer {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--muted);
+  color: var(--muted-dark);
 }
-.how-node-title {
-  font-size: 0.94rem;
+.how-rail-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #ffffff;
   line-height: 1.25;
 }
-.how-node-summary {
-  font-size: 0.82rem;
+.how-rail-summary {
+  font-size: 0.85rem;
   line-height: 1.45;
-  color: var(--muted);
+  color: var(--muted-dark);
 }
-.how-connector {
-  position: absolute;
-  right: -0.78rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--blue);
-  z-index: 2;
-  pointer-events: none;
+
+/* Detail Console */
+.how-detail {
+  position: sticky;
+  top: 1.5rem;
+  background: var(--midnight-card);
+  border: 1px solid var(--border-dark);
+  border-radius: 16px;
+  padding: clamp(1.35rem, 3vw, 2rem);
 }
-.how-dash {
-  animation: howFlow 1.4s linear infinite;
-}
-@keyframes howFlow {
-  to {
-    stroke-dashoffset: -12;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .how-dash {
-    animation: none;
-  }
-}
-.how-inspector {
-  background: var(--navy);
-  color: #eef3f9;
-  border-radius: 14px;
-  padding: 1.4rem 1.7rem;
-  margin-bottom: 2rem;
-}
-.how-inspector-head {
+.how-detail-top {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 1rem;
   flex-wrap: wrap;
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.9rem;
 }
-.how-inspector-step {
+.how-detail-kicker {
   display: block;
-  font-size: 0.78rem;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 650;
   letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: #88b0ff;
-  margin-bottom: 0.2rem;
+  margin-bottom: 0.25rem;
 }
-.how-inspector h3 {
+.how-detail-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-weight: 600;
+  color: #ffffff;
 }
-.how-inspector p {
-  margin: 0;
-  font-size: 0.98rem;
-  line-height: 1.55;
+.how-detail-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.how-step-nav {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+.how-nav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-dark);
+  background: rgba(255, 255, 255, 0.04);
+  color: #eef3f9;
+  font: inherit;
+  cursor: pointer;
+}
+.how-nav-btn:hover:not(:disabled) {
+  border-color: #88b0ff;
+  background: rgba(58, 118, 255, 0.16);
+}
+.how-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.how-nav-btn:focus-visible {
+  outline: 2px solid #88b0ff;
+  outline-offset: 2px;
+}
+.how-detail-desc {
+  margin: 0 0 1.25rem;
+  font-size: 0.96rem;
+  line-height: 1.58;
   color: #d2deec;
 }
-.how-aws-box {
-  background: var(--paper);
-  border: 1px solid var(--border);
+.how-diagram-frame {
+  background: #061120;
+  border: 1px solid rgba(164, 190, 228, 0.14);
+  border-radius: 12px;
+  padding: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.how-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.how-spec-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+.how-spec-cell {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(164, 190, 228, 0.12);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+}
+.how-spec-cell dt {
+  font-size: 0.73rem;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #88b0ff;
+  margin-bottom: 0.35rem;
+}
+.how-spec-cell dd {
+  margin: 0;
+  font-size: 0.87rem;
+  line-height: 1.48;
+  color: #dce6f2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.how-spec-split strong {
+  color: #ffffff;
+}
+
+/* AWS Blueprint Strip */
+.how-aws-blueprint {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border-dark);
   border-radius: 16px;
-  padding: clamp(1.4rem, 3vw, 2.1rem);
+  padding: clamp(1.4rem, 3vw, 2.2rem);
 }
 .how-aws-head {
   display: flex;
@@ -1320,73 +1426,79 @@ html.lenis body {
 }
 .how-aws-head h3 {
   margin: 0 0 0.4rem;
-  font-size: 1.22rem;
+  font-size: 1.25rem;
+  color: #ffffff;
 }
 .how-aws-head p {
   margin: 0;
-  max-width: 65ch;
-  font-size: 0.93rem;
+  max-width: 66ch;
+  font-size: 0.92rem;
   line-height: 1.55;
-  color: var(--muted);
+  color: var(--muted-dark);
 }
-.how-badge-light {
-  color: var(--navy);
-  border-color: var(--border);
-  background: var(--tone);
+.how-aws-head code {
+  color: #9ec0ff;
 }
 .how-aws-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 0.9rem;
 }
-.how-aws-item {
-  background: var(--tone);
-  border: 1px solid var(--border);
+.how-aws-cell {
+  background: var(--midnight-card);
+  border: 1px solid rgba(164, 190, 228, 0.14);
   border-radius: 12px;
-  padding: 1.1rem;
+  padding: 1.05rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
-.how-aws-item-head {
+.how-aws-cell-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
 }
-.how-aws-item-head strong {
+.how-aws-cell-top strong {
   font-size: 0.95rem;
+  color: #ffffff;
 }
-.how-aws-item p {
+.how-aws-cell p {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   line-height: 1.48;
-  color: var(--muted);
+  color: var(--muted-dark);
   flex: 1;
 }
-.how-aws-status {
-  font-size: 0.77rem;
+.how-aws-cell-status {
+  font-size: 0.76rem;
   font-weight: 500;
-  color: var(--navy);
+  color: #9ec0ff;
   padding-top: 0.45rem;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid rgba(164, 190, 228, 0.12);
 }
 
-@media (max-width: 1100px) {
-  .how-flow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1024px) {
+  .how-console {
+    grid-template-columns: 1fr;
   }
-  .how-connector {
-    display: none;
+  .how-detail {
+    position: static;
   }
   .how-aws-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 640px) {
-  .how-flow,
+  .how-spec-grid,
   .how-aws-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@keyframes howFlow {
+  to {
+    stroke-dashoffset: -12;
   }
 }
 

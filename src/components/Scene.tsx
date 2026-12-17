@@ -607,8 +607,8 @@ function Link({ from, to, color, a, b, speedDot = 0.5, width = 1.4, strength = 0
   );
 }
 
-/* The Veil data centre: a small compound built from the city kit, in a clearing beside the tower.
-   Fixed in the world like the tower. Data goes tower -> Veil (it works out the stop) -> tower -> out to the cars. */
+/* The SYGNAL data centre: a small compound built from the city kit, in a clearing beside the tower.
+   Fixed in the world like the tower. Data goes tower -> SYGNAL (it works out the stop) -> tower -> out to the cars. */
 const DC_X = -72;
 const DC_Z_OFFSET = 42; // metres further ahead than the tower
 const DC_POS = new THREE.Vector3(DC_X, 0, 0);
@@ -616,8 +616,8 @@ const DC_FILES = ["dc-large", "dc-wide", "dc-low", "dc-small"].map((n) => `/mode
 
 // timeline (scroll progress)
 const REPORT_A = 0.66; // cars report to the tower
-const TO_VEIL_A = 0.82; // tower hands the data to Veil
-const BACK_A = 0.875; // Veil answers
+const TO_SYGNAL_A = 0.82; // tower hands the data to SYGNAL
+const BACK_A = 0.875; // SYGNAL answers
 const WAVE_A = 0.89; // warning ring leaves the tower
 const WAVE_B = 0.925; // ring has reached the cars; the phone alert arrives
 
@@ -645,8 +645,8 @@ function fitBuilding(source: THREE.Object3D, footprint: number, tone: string) {
   return g;
 }
 
-// The Veil mark: three layers of fog over a dark tile, with the name beneath. Drawn in code so it needs no file.
-function useVeilLogo() {
+// The SYGNAL mark: three layers of fog over a dark tile, with the name beneath. Drawn in code so it needs no file.
+function useSygnalLogo() {
   return useMemo(() => {
     const c = document.createElement("canvas");
     c.width = c.height = 512;
@@ -668,10 +668,10 @@ function useVeilLogo() {
     });
     const face = getComputedStyle(document.body).getPropertyValue("--font-display") || "serif";
     g.fillStyle = "#fff3df";
-    g.font = `128px ${face}, serif`;
+    g.font = `96px ${face}, serif`;
     g.textAlign = "center";
     g.textBaseline = "alphabetic";
-    g.fillText("Veil", 256, 440);
+    g.fillText("SYGNAL", 256, 430, 440);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
@@ -680,7 +680,7 @@ function useVeilLogo() {
 }
 
 function DataCenter() {
-  const logo = useVeilLogo();
+  const logo = useSygnalLogo();
   const gltfs = useGLTF(DC_FILES);
   const root = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Sprite>(null);
@@ -701,7 +701,7 @@ function DataCenter() {
     root.current.scale.setScalar(1 + 0.3 * story.lift);
     root.current.visible = story.p > 0.5;
     // lit up while it works: from when the tower hands it the data until it has answered
-    const work = smooth(TO_VEIL_A, TO_VEIL_A + 0.02, story.p) * (1 - smooth(WAVE_A + 0.01, WAVE_B, story.p));
+    const work = smooth(TO_SYGNAL_A, TO_SYGNAL_A + 0.02, story.p) * (1 - smooth(WAVE_A + 0.01, WAVE_B, story.p));
     if (glow.current) {
       glow.current.material.opacity = work * (0.55 + 0.35 * Math.sin(clock.elapsedTime * 6));
     }
@@ -717,7 +717,7 @@ function DataCenter() {
           <primitive object={pt.g} />
         </group>
       ))}
-      {/* the Veil logo, upright on the face of the main building that the cars come towards */}
+      {/* the SYGNAL logo, upright on the face of the main building that the cars come towards */}
       <mesh position={[0, (parts[0].g.userData.h as number) * 0.62, (parts[0].g.userData.d as number) / 2 + 0.4]} renderOrder={2}>
         <planeGeometry args={[12, 12]} />
         <meshBasicMaterial map={logo} toneMapped={false} />
@@ -755,7 +755,7 @@ function Flash({ at }: { at: () => THREE.Vector3 }) {
 function Signals() {
   const topA = () => TOP_A.set(TOWER_X, 24 * (1 + 0.9 * story.lift), TOWER_A.z);
   const roof = () => TOP_B.set(DC_X, 17 * (1 + 0.3 * story.lift), -(TOWER_Z0 + DC_Z_OFFSET) + story.travel);
-  const keep: [number, number, number] = [TO_VEIL_A, TO_VEIL_A + 0.03, 0.12];
+  const keep: [number, number, number] = [TO_SYGNAL_A, TO_SYGNAL_A + 0.03, 0.12];
   return (
     <>
       {/* 1. cars report to the tower: thin, quiet lines. Yellow = moving, red = stopped */}
@@ -775,8 +775,8 @@ function Signals() {
           fade={keep}
         />
       ))}
-      {/* 2. tower -> Veil: one strong line. 3. Veil -> tower: one line back */}
-      <Link from={topA} to={roof} color="#8fd6ff" a={TO_VEIL_A} b={TO_VEIL_A + 0.02} width={3} strength={0.95} speedDot={0.8} fade={[BACK_A, BACK_A + 0.02, 0.15]} />
+      {/* 2. tower -> SYGNAL: one strong line. 3. SYGNAL -> tower: one line back */}
+      <Link from={topA} to={roof} color="#8fd6ff" a={TO_SYGNAL_A} b={TO_SYGNAL_A + 0.02} width={3} strength={0.95} speedDot={0.8} fade={[BACK_A, BACK_A + 0.02, 0.15]} />
       <Link from={roof} to={topA} color="#b6f0c8" a={BACK_A} b={BACK_A + 0.015} width={3} strength={0.95} speedDot={0.9} />
       {/* 4. warning goes out the same way the data came in: dotted lines and dots from the tower to each car */}
       <Link from={topA} to={() => HERO_POS.set(LANES[1], 3 * story.carScale, 0)} color="#9fdcff" a={WAVE_A} b={WAVE_A + 0.012} speedDot={0.5} />
@@ -789,7 +789,7 @@ function Signals() {
       ))}
       <Tag id="towerB" at={() => TOP_C.set(0, 13 * story.carScale, -crashDistance() - 22)} />
       <Tag id="bc" at={() => TOP_D.set(TOWER_X, 42 * (1 + 0.9 * story.lift), TOWER_A.z)} />
-      <Tag id="veil" at={() => TOP_E.set(DC_X, 22 * (1 + 0.3 * story.lift), -(TOWER_Z0 + DC_Z_OFFSET) + story.travel)} />
+      <Tag id="sygnal" at={() => TOP_E.set(DC_X, 22 * (1 + 0.3 * story.lift), -(TOWER_Z0 + DC_Z_OFFSET) + story.travel)} />
     </>
   );
 }

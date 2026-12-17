@@ -338,14 +338,47 @@ html.lenis body {
   opacity: 0.6;
 }
 
-/* ---------- first screen: Veil ---------- */
+/* ---------- first screen: SYGNAL ---------- */
 :root {
   --paper: #ffffff;
   --navy: #0b1d33;
   --blue: #2457d6;
   --blue-dark: #1b44ab;
   --tone: #f3f5f8;
+  --border: #dfe5ee;
+  --muted: #4b5d73;
 }
+
+.story-section {
+  position: relative;
+}
+
+.replay-btn {
+  position: fixed;
+  right: 2rem;
+  bottom: 1.5rem;
+  z-index: 21;
+  opacity: 0;
+  pointer-events: none;
+  border: 1px solid rgba(255, 244, 228, 0.35);
+  background: rgba(11, 29, 51, 0.9);
+  color: #fff3df;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  padding: 0.65rem 1.15rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.15s ease;
+}
+.replay-btn:hover {
+  background: #173459;
+}
+.replay-btn:focus-visible {
+  outline: 3px solid #fff3df;
+  outline-offset: 3px;
+}
+
 .hero {
   position: relative;
   z-index: 40; /* covers the scene; scrolls away to uncover it */
@@ -364,9 +397,9 @@ html.lenis body {
   height: 76px;
 }
 .brand {
-  font-size: 1.6rem;
-  font-weight: 650;
-  letter-spacing: -0.04em;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--navy);
   text-decoration: none;
 }
@@ -381,10 +414,46 @@ html.lenis body {
   color: var(--navy);
   text-decoration: none;
   font-size: 1rem;
-  opacity: 0.75;
+  opacity: 0.78;
   transition: opacity 0.15s;
 }
 .nav a:not(.brand):hover { opacity: 1; }
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  background: var(--paper);
+  color: var(--navy);
+  cursor: pointer;
+}
+.nav-toggle:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}
+.mobile-nav {
+  display: none;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0 1rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1rem;
+}
+.mobile-nav a {
+  color: var(--navy);
+  text-decoration: none;
+  font-size: 1rem;
+  font-weight: 500;
+  padding: 0.55rem 0.25rem;
+}
 .btn {
   border: 0;
   background: var(--blue);
@@ -422,7 +491,7 @@ html.lenis body {
 .hero-title {
   margin: 0;
   font-weight: 600;
-  font-size: clamp(4rem, 8.4vw, 9.5rem);
+  font-size: clamp(2.8rem, 8.2vw, 9.2rem);
   line-height: 0.95;
   letter-spacing: -0.05em;
 }
@@ -474,7 +543,27 @@ html.lenis body {
 }
 @media (max-width: 800px) {
   .hero-main { grid-template-columns: 1fr; }
+  .hero-copy { padding-right: 0; }
   .nav ul { display: none; }
   .nav { justify-content: space-between; }
-  .viz { min-height: 50svh; }
+  .nav-toggle { display: inline-flex; }
+  .mobile-nav { display: flex; }
+  .viz { min-height: 46svh; }
+  .phone {
+    right: 1rem;
+    left: 1rem;
+    width: auto;
+    top: auto;
+    bottom: 4.5rem;
+  }
+  .sys {
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+    bottom: 4.5rem;
+  }
+  .replay-btn {
+    right: 1rem;
+    bottom: 1rem;
+  }
 }

@@ -5,7 +5,9 @@ export default function Page() {
   return (
     <>
       <Hero />
-      <Story />
+      <main id="main-content">
+        <Story />
+      </main>
     </>
   );
 }

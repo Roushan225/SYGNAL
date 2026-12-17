@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { navigateTo } from "@/lib/progress";
 
 const LINKS = [
   { label: "Problem", id: "problem" },
@@ -10,7 +11,7 @@ const LINKS = [
   { label: "Team", id: "team" },
 ];
 
-const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+const go = (id: string) => navigateTo(`#${id}`);
 
 // The product shown plainly: a top-down road, a stopped car ahead, a car approaching, and the warning that reaches it.
 function Visual() {
@@ -65,6 +66,7 @@ function Visual() {
 
 export default function Hero() {
   const root = useRef<HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const el = root.current;
@@ -111,25 +113,58 @@ export default function Hero() {
     return () => mm.revert();
   }, []);
 
+  const handleNav = (id: string) => {
+    setMenuOpen(false);
+    go(id);
+  };
+
   return (
     <header ref={root} className="hero">
       <nav className="nav" aria-label="Main">
-        <a className="brand" href="#" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-          Veil
+        <a className="brand" href="#" onClick={(e) => { e.preventDefault(); navigateTo(0); }}>
+          SYGNAL
         </a>
         <ul>
           {LINKS.map((l) => (
             <li key={l.id}>
-              <a href={`#${l.id}`} onClick={(e) => { e.preventDefault(); go(l.id); }}>
+              <a href={`#${l.id}`} onClick={(e) => { e.preventDefault(); handleNav(l.id); }}>
                 {l.label}
               </a>
             </li>
           ))}
         </ul>
-        <button className="btn" onClick={() => go("story")}>
-          Watch the demo
-        </button>
+        <div className="nav-actions">
+          <button
+            type="button"
+            className="nav-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav"
+            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden>
+              {menuOpen ? (
+                <path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              ) : (
+                <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              )}
+            </svg>
+          </button>
+          <button type="button" className="btn" onClick={() => handleNav("story")}>
+            Watch the demo
+          </button>
+        </div>
       </nav>
+
+      {menuOpen && (
+        <div id="mobile-nav" className="mobile-nav" role="region" aria-label="Mobile navigation">
+          {LINKS.map((l) => (
+            <a key={l.id} href={`#${l.id}`} onClick={(e) => { e.preventDefault(); handleNav(l.id); }}>
+              {l.label}
+            </a>
+          ))}
+        </div>
+      )}
 
       <div className="hero-main">
         <div className="hero-copy">
@@ -141,16 +176,16 @@ export default function Hero() {
             ))}
           </h1>
           <p className="hero-lede">
-            Veil spots traffic that has suddenly stopped in fog and warns the cars behind early enough to brake. Shown here in simulation; delivery over a telecom alert channel is the next step.
+            SYGNAL spots traffic that has suddenly stopped in fog and warns the cars behind early enough to brake. Shown here in simulation; delivery over a telecom alert channel is the next step.
           </p>
           <div className="hero-cta">
-            <button className="btn btn-lg" onClick={() => go("story")}>
+            <button type="button" className="btn btn-lg" onClick={() => handleNav("story")}>
               Watch the demo
               <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
                 <path d="M3 9h11M10 4.5 14.5 9 10 13.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
-            <span className="by">By Dev Chalana · Simulated demo</span>
+            <span className="by">WeMakeDevs × AWS Winter Hacks · Simulated demo</span>
           </div>
         </div>
         <Visual />

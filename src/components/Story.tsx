@@ -94,18 +94,59 @@ export default function Story() {
         readout.current.style.visibility = onStage ? "visible" : "hidden";
         readoutNum.current.textContent = String(Math.round(visibilityAt(p) / 5) * 5);
       }
+      const sysShow = onStage ? smooth(0.79, 0.82, p) * (1 - smooth(0.96, 0.985, p)) : 0;
+      const phoneShow = onStage ? smooth(0.925, 0.945, p) : 0;
+      const vw = window.innerWidth;
+      const isNarrow = vw <= 800;
+      const placed: { left: number; right: number; top: number; bottom: number }[] = [];
       LABELS.forEach((l) => {
         const el = labelEls.current[l.id];
         const pos = story.labels[l.id];
         if (!el || !pos) return;
-        const vis = onStage ? smooth(l.a, l.b, p) * (1 - smooth(0.96, 0.985, p)) * (pos.z < 1 ? 1 : 0) : 0;
+        let vis = onStage ? smooth(l.a, l.b, p) * (1 - smooth(0.96, 0.985, p)) * (pos.z < 1 ? 1 : 0) : 0;
+        // On narrow screens, replace "Cell tower" once the broadcast label takes the same tower spot
+        if (isNarrow && l.id === "towerA") {
+          vis *= 1 - smooth(0.88, 0.905, p);
+        }
         el.style.opacity = String(vis);
-        el.style.transform = `translate3d(${(pos.x * window.innerWidth).toFixed(1)}px, ${(pos.y * window.innerHeight).toFixed(1)}px, 0) translate(-50%, -100%)`;
+        const halfW = el.offsetWidth / 2;
+        const h = el.offsetHeight;
+        const minX = Math.min(vw / 2, halfW + 12);
+        const maxX = Math.max(vw / 2, vw - halfW - 12);
+        const x = Math.min(maxX, Math.max(minX, pos.x * vw));
+        const minY = (isNarrow && sysShow > 0.15 ? 294 : 12) + h;
+        const maxY = isNarrow && phoneShow > 0.15 ? Math.max(minY, vh - 255) : vh - 12;
+        let y = Math.min(maxY, Math.max(minY, pos.y * vh));
+
+        if (isNarrow && vis > 0.05) {
+          const left = x - halfW;
+          const right = x + halfW;
+          const pushDown = y - minY < maxY - y;
+          for (let attempt = 0; attempt < 6; attempt++) {
+            const top = y - h;
+            const hit = placed.find(
+              (b) => left < b.right + 6 && right > b.left - 6 && top < b.bottom + 6 && y > b.top - 6
+            );
+            if (!hit) break;
+            if (pushDown) {
+              const nextY = hit.bottom + h + 6;
+              if (nextY <= maxY) y = nextY;
+              else break;
+            } else {
+              const nextY = hit.top - 6;
+              if (nextY >= minY) y = nextY;
+              else break;
+            }
+          }
+          placed.push({ left, right, top: y - h, bottom: y });
+        }
+
+        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
       });
       // detection board: counts cars that stopped, then names what happened
       if (sys.current) {
         const sc = clamp01((p - 0.8) / 0.08);
-        const show = onStage ? smooth(0.79, 0.82, p) * (1 - smooth(0.96, 0.985, p)) : 0;
+        const show = sysShow;
         sys.current.style.opacity = String(show);
         sys.current.style.transform = `translate3d(${(1 - show) * -30}px,0,0)`;
         const n = Math.min(3, Math.floor(sc * 3.2));

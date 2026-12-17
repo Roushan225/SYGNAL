@@ -578,7 +578,7 @@ function Towers() {
   return (
     <>
       <TowerModel />
-      <Tag id="towerA" at={() => tmp.set(TOWER_X, 36 * (1 + 0.9 * story.lift), TOWER_A.z)} />
+      <Tag id="towerA" at={() => tmp.set(TOWER_X, 28 * (1 + 0.9 * story.lift), TOWER_A.z)} />
     </>
   );
 }
@@ -804,9 +804,9 @@ function Signals() {
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <Flash key={i} at={() => TRAFFIC_POS[i]} />
       ))}
-      <Tag id="towerB" at={() => TOP_C.set(0, 13 * story.carScale, -crashDistance() - 22)} />
-      <Tag id="bc" at={() => TOP_D.set(TOWER_X, 42 * (1 + 0.9 * story.lift), TOWER_A.z)} />
-      <Tag id="sygnal" at={() => TOP_E.set(DC_X, 22 * (1 + 0.3 * story.lift), -(TOWER_Z0 + DC_Z_OFFSET) + story.travel)} />
+      <Tag id="towerB" at={() => TOP_C.set(0, 11 * story.carScale, -crashDistance() - 22)} />
+      <Tag id="bc" at={() => TOP_D.set(TOWER_X, 32 * (1 + 0.9 * story.lift), TOWER_A.z)} />
+      <Tag id="sygnal" at={() => TOP_E.set(DC_X, 28 * (1 + 0.3 * story.lift), -(TOWER_Z0 + DC_Z_OFFSET) + story.travel)} />
     </>
   );
 }

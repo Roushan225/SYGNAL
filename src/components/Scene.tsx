@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, Suspense, useContext, useEffect, useMemo, useRef, type ComponentRef } from "react";
+import { Component, createContext, Suspense, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Line, useGLTF, useTexture } from "@react-three/drei";
 import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
@@ -896,22 +896,69 @@ function Content() {
   );
 }
 
-export default function Scene() {
+class SceneErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    setReady();
+  }
+  render() {
+    if (this.state.failed) {
+      return <SceneFallback />;
+    }
+    return this.props.children;
+  }
+}
+
+function SceneFallback() {
+  useEffect(() => setReady(), []);
   return (
-    <Canvas
-      dpr={[1, 1.5]}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
-      camera={{ fov: 34, near: 0.1, far: 900, position: [4.2, 3.4, 15] }}
-    >
-      <Suspense fallback={null}>
-        <Content />
-        <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.85} luminanceSmoothing={0.3} />
-          <Noise opacity={0.05} />
-          <Vignette eskil={false} offset={0.25} darkness={0.55} />
-        </EffectComposer>
-      </Suspense>
-    </Canvas>
+    <div className="scene-fallback" role="region" aria-label="3D simulation fallback">
+      <div className="scene-fallback-inner">
+        <p className="ed-eyebrow">Simulated Demo · Fallback View</p>
+        <h3>3D WebGL highway view is unavailable on this device.</h3>
+        <p>
+          In the interactive simulation, visibility drops from 110 m to 30 m before a 6-vehicle pile-up ahead. SYGNAL detects 3 vehicles stopped below 10 km/h and issues an upstream alert 250–300 m+ before the queue tail. Continue scrolling to explore the problem data and AWS architecture.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export default function Scene() {
+  const [webglOk] = useState<boolean>(() => {
+    try {
+      const c = document.createElement("canvas");
+      return Boolean(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
+    } catch {
+      return false;
+    }
+  });
+
+  if (!webglOk) {
+    return <SceneFallback />;
+  }
+
+  return (
+    <SceneErrorBoundary>
+      <Canvas
+        dpr={[1, 1.5]}
+        gl={{ antialias: true, powerPreference: "high-performance" }}
+        camera={{ fov: 34, near: 0.1, far: 900, position: [4.2, 3.4, 15] }}
+        onCreated={() => setReady()}
+      >
+        <Suspense fallback={null}>
+          <Content />
+          <EffectComposer multisampling={0}>
+            <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.85} luminanceSmoothing={0.3} />
+            <Noise opacity={0.05} />
+            <Vignette eskil={false} offset={0.25} darkness={0.55} />
+          </EffectComposer>
+        </Suspense>
+      </Canvas>
+    </SceneErrorBoundary>
   );
 }
 

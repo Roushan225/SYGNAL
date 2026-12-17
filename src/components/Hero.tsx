@@ -120,6 +120,9 @@ export default function Hero() {
 
   return (
     <header ref={root} className="hero">
+      <a className="skip-link" href="#main-content" onClick={(e) => { e.preventDefault(); navigateTo("#problem"); }}>
+        Skip to content
+      </a>
       <nav className="nav" aria-label="Main">
         <a className="brand" href="#" onClick={(e) => { e.preventDefault(); navigateTo(0); }}>
           SYGNAL

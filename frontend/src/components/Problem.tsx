@@ -260,7 +260,7 @@ export default function Problem() {
 
               {/* Impact overshoot callout */}
               <line x1={stopEndX} y1="106" x2={stopEndX} y2="146" stroke="#ef5b4f" strokeWidth="1.5" />
-              <rect x={stopEndX - 68} y="142" width="144" height="22" rx="4" fill="#3a161b" stroke="#ef5b4f" strokeWidth="1" />
+              <rect x={stopEndX - 89} y="142" width="186" height="22" rx="4" fill="#3a161b" stroke="#ef5b4f" strokeWidth="1" />
               <text x={stopEndX + 4} y="157" textAnchor="middle" fill="#ffb8b1" fontSize="11" fontWeight="600">
                 Stops at {phys.totalM} m (+{phys.deficitM} m past car)
               </text>

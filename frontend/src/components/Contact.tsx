@@ -2,19 +2,19 @@ import { PROJECT_LINKS } from "@/data/team";
 
 export default function Contact() {
   return (
-    <section id="contact" className="ed-section ed-tone" aria-labelledby="contact-heading">
+    <section id="contact" className="ed-section contact-section" aria-labelledby="contact-heading">
       <div className="ed-wrap">
-        <div className="contact-box">
+        <div className="contact-band">
           <div className="contact-copy">
             <p className="ed-eyebrow">04 · Contact &amp; Collaboration</p>
             <h2 id="contact-heading" className="ed-title">
               Feedback, safety research, and telecom collaboration.
             </h2>
             <p className="ed-lead">
-              We welcome technical feedback from AWS reviewers, road-safety engineers, transport researchers, and telecom developers interested in zero-app highway hazard alerts.
+              We welcome technical review from AWS engineers, highway safety researchers, and telecom developers interested in zero-app hazard delivery.
             </p>
             <p className="ed-sublead">
-              Open an issue or discussion in the project repository to inspect the simulation, review open architectural questions, or suggest field-validation partnerships.
+              Open an issue or discussion in the repository to inspect the simulation, evaluate open engineering concerns, or propose field-testing partnerships.
             </p>
           </div>
 

@@ -2,7 +2,7 @@ import { PROJECT_LINKS, TEAM_MEMBERS } from "@/data/team";
 
 export default function Team() {
   return (
-    <section id="team" className="ed-section ed-paper" aria-labelledby="team-heading">
+    <section id="team" className="ed-section team-section" aria-labelledby="team-heading">
       <div className="ed-wrap">
         <div className="ed-head">
           <div>
@@ -13,26 +13,25 @@ export default function Team() {
           </div>
           <div className="ed-lead-col">
             <p className="ed-lead">
-              SYGNAL is developed by a four-person student/builder team focused on highway visibility safety and zero-app emergency alerts.
+              SYGNAL is developed by a four-person builder team focused on low-visibility highway safety and zero-app upstream alerts.
             </p>
             <p className="ed-sublead">
-              Only verified team roles are listed below; individual social profiles and institutional details can be added in <code>frontend/src/data/team.ts</code>.
+              Only verified team roles are listed below; individual social profiles and institutional details can be populated in <code>frontend/src/data/team.ts</code>.
             </p>
           </div>
         </div>
 
-        <div className="team-grid">
-          {TEAM_MEMBERS.map((member) => (
-            <article key={member.name} className="team-card">
-              <div className="team-card-head">
+        <div className="team-roster">
+          {TEAM_MEMBERS.map((member, idx) => (
+            <article key={member.name} className={`team-entry ${idx === 0 ? "is-lead" : ""}`}>
+              <div className="team-entry-top">
+                <span className="team-index">0{idx + 1}</span>
                 <div className="team-avatar" aria-hidden>
                   {member.initials}
                 </div>
-                <div>
-                  <h3 className="team-name">{member.name}</h3>
-                  <p className="team-role">{member.role}</p>
-                </div>
               </div>
+              <h3 className="team-name">{member.name}</h3>
+              <p className="team-role">{member.role}</p>
               <p className="team-summary">{member.summary}</p>
               <div className="team-links">
                 {member.github && (

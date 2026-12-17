@@ -73,8 +73,8 @@ export default function Footer() {
             <div>
               <h3>Explore</h3>
               <ul>
-                <li><a href="#story" onClick={(e) => { e.preventDefault(); navigateTo("#story"); }}>3D Simulation</a></li>
                 <li><a href="#problem" onClick={(e) => { e.preventDefault(); navigateTo("#problem"); }}>The Problem</a></li>
+                <li><a href="#story" onClick={(e) => { e.preventDefault(); navigateTo("#story"); }}>3D Simulation</a></li>
                 <li><a href="#how" onClick={(e) => { e.preventDefault(); navigateTo("#how"); }}>How It Works</a></li>
               </ul>
             </div>

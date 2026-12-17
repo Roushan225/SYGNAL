@@ -300,10 +300,9 @@ html.lenis body {
 /* phone notification: plain and neutral, not styled like an official alert */
 .phone {
   position: fixed;
-  left: 50%;
-  top: 1.6rem;
-  margin-left: -11rem;
-  width: 22rem;
+  right: 2rem;
+  top: 38%;
+  width: 21rem;
   z-index: 20;
   opacity: 0;
   background: rgba(32, 34, 38, 0.96);

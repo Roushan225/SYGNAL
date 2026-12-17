@@ -100,7 +100,7 @@ export default function Story() {
       if (phone.current) {
         const on = smooth(0.925, 0.945, p);
         phone.current.style.opacity = String(on);
-        phone.current.style.transform = `translate3d(0,${(1 - on) * -40}px,0)`;
+        phone.current.style.transform = `translate3d(${(1 - on) * 40}px,0,0)`;
         if (p > 0.925 && !chimed) {
           chimed = true;
           chime();

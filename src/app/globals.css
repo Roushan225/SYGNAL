@@ -1238,3 +1238,115 @@ html.lenis body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Footer ---------- */
+.site-footer {
+  position: relative;
+  z-index: 40;
+  background: #071424;
+  color: #cbd8e8;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding: clamp(3rem, 6vw, 4.5rem) clamp(1.25rem, 4vw, 3rem) 2.25rem;
+}
+.footer-top {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 2.5rem;
+  padding-bottom: 2.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.footer-brand {
+  display: inline-block;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-decoration: none;
+  margin-bottom: 0.75rem;
+}
+.footer-note {
+  margin: 0;
+  max-width: 48ch;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #9bb0c7;
+}
+.footer-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+.footer-nav h3,
+.footer-credits h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #88b0ff;
+}
+.footer-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.footer-nav a {
+  color: #dce6f2;
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+.footer-nav a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+.footer-credits {
+  padding: 1.75rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.credits-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 1.5rem;
+  font-size: 0.84rem;
+  color: #9bb0c7;
+}
+.credits-list a {
+  color: #eef3f9;
+  text-decoration: none;
+  font-weight: 500;
+}
+.credits-list a:hover {
+  text-decoration: underline;
+}
+.credits-list span {
+  color: #88b0ff;
+}
+.footer-bottom {
+  padding-top: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+  color: #8fa3ba;
+}
+.footer-bottom p {
+  margin: 0;
+}
+.site-footer a:focus-visible {
+  outline: 2px solid #88b0ff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 800px) {
+  .footer-top,
+  .credits-list {
+    grid-template-columns: 1fr;
+  }
+}

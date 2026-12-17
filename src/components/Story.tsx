@@ -33,6 +33,7 @@ export default function Story() {
   const sysVerdict = useRef<HTMLParagraphElement>(null);
   const phone = useRef<HTMLDivElement>(null);
   const labelEls = useRef<Record<string, HTMLDivElement | null>>({});
+  const track = useRef<HTMLDivElement>(null);
   const [sound, setSound] = useState(false);
 
   useEffect(() => {
@@ -45,7 +46,9 @@ export default function Story() {
     const loop = (t: number) => {
       lenis.raf(t);
       const max = document.documentElement.scrollHeight - window.innerHeight;
-      story.target = max > 0 ? clamp01(lenis.scroll / max) : 0;
+      // the story starts where its track starts: the first screen above it scrolls away like a curtain
+      const start = track.current ? track.current.getBoundingClientRect().top + window.scrollY : 0;
+      story.target = max > start ? clamp01((lenis.scroll - start) / (max - start)) : 0;
 
       // scroll speed drives the road sound
       const dy = Math.abs(lenis.scroll - lastY);
@@ -189,7 +192,7 @@ export default function Story() {
       <p className="tag">Simulated demo</p>
 
       {/* scroll length: the whole story lives inside this height */}
-      <div style={{ height: `${TRACK_VH}vh` }} aria-hidden />
+      <div ref={track} id="story" style={{ height: `${TRACK_VH}vh` }} aria-hidden />
     </main>
   );
 }

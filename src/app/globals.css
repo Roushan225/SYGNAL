@@ -337,3 +337,90 @@ html.lenis body {
   font-size: 0.78rem;
   opacity: 0.6;
 }
+
+/* ---------- first screen: Veil ---------- */
+:root {
+  --paper: #eef1f3; /* white fog */
+}
+.hero {
+  position: relative;
+  z-index: 40; /* covers the scene; scrolls away to uncover it */
+  min-height: 100svh;
+  background: var(--paper);
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: clamp(1rem, 3vw, 3rem);
+  padding: clamp(1rem, 2vw, 2rem);
+  box-sizing: border-box;
+}
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(0.5rem, 2vw, 2rem) 0 0.5rem;
+}
+.hero-lede {
+  margin: 0;
+  max-width: 21em;
+  font-size: clamp(1.25rem, 2.1vw, 1.9rem);
+  line-height: 1.3;
+  color: var(--ink);
+}
+.hero-go {
+  margin-top: 1.6rem;
+  border: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 1rem 1.7rem;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.18s;
+}
+.hero-go:hover { background: #46301f; transform: translateY(-2px); }
+.hero-go:active { transform: translateY(0) scale(0.98); }
+.hero-go:focus-visible { outline: 3px solid #4b7fa3; outline-offset: 3px; }
+.hero-title {
+  margin: auto 0 0;
+  font-family: var(--font-display), serif;
+  font-weight: 400;
+  font-size: clamp(8rem, 24vw, 22rem);
+  line-height: 0.78;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+.hero-by {
+  margin: 1.4rem 0 0;
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+.hero-pic {
+  position: relative;
+  overflow: hidden;
+  min-height: 70svh;
+  --x: 50%;
+  --y: 70%;
+}
+.hero-pic svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* fog over the picture, cleared where the pointer is */
+.hero-fog {
+  position: absolute;
+  inset: 0;
+  background: rgba(238, 241, 243, 0.8);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  -webkit-mask-image: radial-gradient(circle clamp(110px, 15vw, 190px) at var(--x) var(--y), transparent 0, transparent 45%, #000 100%);
+  mask-image: radial-gradient(circle clamp(110px, 15vw, 190px) at var(--x) var(--y), transparent 0, transparent 45%, #000 100%);
+  pointer-events: none;
+}
+.hz { animation: hazard 1s steps(1) infinite; }
+@keyframes hazard { 0% { opacity: 1; } 50% { opacity: 0.15; } }
+.rise { animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .rise, .hz { animation: none; }
+}
+@media (max-width: 800px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-pic { min-height: 50svh; }
+}

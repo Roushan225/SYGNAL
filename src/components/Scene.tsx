@@ -2,10 +2,10 @@
 
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, useGLTF, useTexture } from "@react-three/drei";
+import { Environment, Lightformer, Line, useGLTF, useTexture } from "@react-three/drei";
 import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
-import { clamp01, lerp, setReady, smooth, story } from "@/lib/progress";
+import { densityFor, lerp, setReady, smooth, story, visibilityAt } from "@/lib/progress";
 
 useGLTF.setDecoderPath("/draco/");
 
@@ -84,9 +84,9 @@ function Road() {
       </mesh>
       {/* verges */}
       {[-1, 1].map((s) => (
-        <mesh key={s} rotation-x={-Math.PI / 2} position={[s * (ROAD_W / 2 + 30), -0.02, -300]}>
-          <planeGeometry args={[60, 700]} />
-          <meshStandardMaterial color="#59614f" roughness={1} />
+        <mesh key={s} rotation-x={-Math.PI / 2} position={[s * (ROAD_W / 2 + 130), -0.02, -300]}>
+          <planeGeometry args={[260, 900]} />
+          <meshStandardMaterial color="#3f5240" roughness={1} />
         </mesh>
       ))}
     </group>
@@ -95,7 +95,7 @@ function Road() {
 
 /* Things beside the road. The pattern is built once and slid forward with the scroll; two copies
    leapfrog each other so there is never a gap or a jump. */
-const SIDE_LEN = 360;
+const SIDE_LEN = 520;
 const TREE_FILES = ["birch", "pine", "simple", "stylized"].map((n) => `/models/trees/${n}.glb`);
 
 function buildSide() {
@@ -123,7 +123,7 @@ function buildSide() {
   }
   // a dense wood on both sides: rows of trees from the verge out to the fog
   for (const side of [-1, 1]) {
-    for (let row = 0; row < 10; row++) {
+    for (let row = 0; row < 12; row++) {
       for (let z = 0; z > -SIDE_LEN; z -= 4.2) {
         if (rnd() < 0.1) continue;
         const x = side * (ROAD_W / 2 + 5 + row * 5.2 + (rnd() - 0.5) * 3.5);
@@ -133,6 +133,17 @@ function buildSide() {
         e.set(0, rnd() * Math.PI * 2, 0);
         q.setFromEuler(e);
         trees[kind].push(m.clone().compose(new THREE.Vector3(x, 0, zz), q.clone(), new THREE.Vector3(h * (0.85 + rnd() * 0.4), h, h * (0.85 + rnd() * 0.4))));
+      }
+    }
+    // far forest, bigger trees on a wider spacing, so the overview has no bare ground out to the edge
+    for (let row = 0; row < 11; row++) {
+      for (let z = 0; z > -SIDE_LEN; z -= 9) {
+        const x = side * (ROAD_W / 2 + 70 + row * 11 + (rnd() - 0.5) * 7);
+        const kind = Math.floor(rnd() * TREE_FILES.length);
+        const h = 16 + rnd() * 10;
+        e.set(0, rnd() * Math.PI * 2, 0);
+        q.setFromEuler(e);
+        trees[kind].push(m.clone().compose(new THREE.Vector3(x, 0, z - rnd() * 6), q.clone(), new THREE.Vector3(h * 0.9, h, h * 0.9)));
       }
     }
     // undergrowth between the road and the trees so no bare ground shows
@@ -164,7 +175,7 @@ function useTreeParts() {
   const gltfs = useGLTF(TREE_FILES);
   return useMemo(
     () =>
-      gltfs.map((g) => {
+      gltfs.map((g, gi) => {
         let mesh: THREE.Mesh | null = null;
         g.scene.traverse((o) => {
           if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh;
@@ -181,7 +192,10 @@ function useTreeParts() {
         const mat = (src.material as THREE.MeshStandardMaterial).clone();
         mat.side = THREE.DoubleSide;
         mat.roughness = 1;
-        mat.color = new THREE.Color("#c9d2c4"); // soften the greens toward the morning haze
+        // flat muted greens, one per species: reads as one calm forest from the ground and from above
+        mat.map = null;
+        mat.color = new THREE.Color(["#56714f", "#44604a", "#62805a", "#4d6a52"][gi % 4]);
+        mat.needsUpdate = true;
         return { geo, mat };
       }),
     [gltfs]
@@ -303,16 +317,20 @@ function Hero() {
 
   useEffect(() => setReady(), []);
 
+  const grp = useRef<THREE.Group>(null);
   useFrame(() => {
     const d = story.travel - last.current;
     last.current = story.travel;
     wheels.current.forEach((w) => (w.rotation.x -= d / 0.33));
+    grp.current?.scale.setScalar(story.carScale);
   });
 
   return (
-    <group position={[LANES[1], 0, 0]}>
+    <group ref={grp} position={[LANES[1], 0, 0]}>
       <primitive object={prep.root} />
       <TailLights p={prep} strength={1.2} />
+      <Tag id="hero" position={[0, 3.2, 0]} />
+      <Tag id="coords" position={[0, 8.4, 0]} />
     </group>
   );
 }
@@ -329,7 +347,9 @@ const TRAFFIC: Traffic[] = [
 ];
 const WRAP = 170;
 
-function TrafficCar({ t }: { t: Traffic }) {
+const TRAFFIC_POS = [0, 1, 2, 3].map(() => new THREE.Vector3());
+
+function TrafficCar({ t, idx }: { t: Traffic; idx?: number }) {
   const gltf = useGLTF(t.url);
   const ref = useRef<THREE.Group>(null);
   const prep = useMemo(() => prepare(gltf.scene, t.length), [gltf, t.length]);
@@ -337,12 +357,209 @@ function TrafficCar({ t }: { t: Traffic }) {
     if (!ref.current) return;
     const d = ((t.d0 + (t.v - 1) * story.travel + 20) % WRAP + WRAP) % WRAP - 20;
     ref.current.position.set(t.lane, 0, -d);
+    ref.current.scale.setScalar(story.carScale);
+    if (idx !== undefined) {
+      TRAFFIC_POS[idx].set(t.lane, 2.4 * story.carScale, -d);
+    }
   });
   return (
     <group ref={ref} rotation-y={t.flip ? 0 : Math.PI}>
       <primitive object={prep.root} />
       <TailLights p={prep} />
     </group>
+  );
+}
+
+
+/* ----------------------------------------------------- reveal: crash, towers, signals */
+
+// The crash is shown compressed: really about 500 m ahead, drawn closer so it fits the shot.
+function crashDistance() {
+  return 260 - 150 * smooth(0.8, 0.92, story.p);
+}
+const CRASH_POS = new THREE.Vector3();
+const TOWER_A = new THREE.Vector3(30, 0, -70);
+const TOWER_B = new THREE.Vector3();
+const HERO_POS = new THREE.Vector3(LANES[1], 2.6, 0);
+
+// A label's position in the 3D scene, projected to the screen every frame. The text itself is drawn in Story.
+function Tag({ id, position, at }: { id: string; position?: [number, number, number]; at?: () => THREE.Vector3 }) {
+  const ref = useRef<THREE.Group>(null);
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera }) => {
+    if (at) v.copy(at());
+    else if (ref.current) ref.current.getWorldPosition(v);
+    v.project(camera);
+    story.labels[id] = { x: v.x * 0.5 + 0.5, y: -v.y * 0.5 + 0.5, z: v.z };
+  });
+  return <group ref={ref} position={position} />;
+}
+
+const CRASH_CARS = [
+  { url: "/models/rolls-royce.glb", lane: -3.6, dz: 0, yaw: 0.35, length: 5.2, flip: false },
+  { url: "/models/camaro-zl1.glb", lane: 0, dz: -3, yaw: -0.5, length: 4.8, flip: true },
+  { url: "/models/car-ignition.glb", lane: 3.6, dz: 2, yaw: 0.2, length: 4.4, flip: false },
+  { url: "/models/camaro-zl1.glb", lane: -1.4, dz: -9, yaw: 1.1, length: 4.8, flip: true },
+  { url: "/models/rolls-royce.glb", lane: 2, dz: -11, yaw: -0.3, length: 5.2, flip: false },
+  { url: "/models/car-ignition.glb", lane: -3.8, dz: -8, yaw: 0.8, length: 4.4, flip: false },
+  { url: "/models/camaro-zl1.glb", lane: 3.4, dz: -14, yaw: -0.9, length: 4.8, flip: true },
+];
+
+function Hazard({ p }: { p: Prepared }) {
+  const tex = useGlowTexture();
+  const mats = useRef<THREE.SpriteMaterial[]>([]);
+  useFrame(({ clock }) => {
+    const on = Math.sin(clock.elapsedTime * 7) > 0 ? 1 : 0.15;
+    mats.current.forEach((m) => m && (m.opacity = on));
+  });
+  const spots: [number, number, number][] = [
+    [-p.width * 0.4, p.height * 0.55, p.length / 2],
+    [p.width * 0.4, p.height * 0.55, p.length / 2],
+    [-p.width * 0.4, p.height * 0.55, -p.length / 2],
+    [p.width * 0.4, p.height * 0.55, -p.length / 2],
+  ];
+  return (
+    <>
+      {spots.map((pos, i) => (
+        <sprite key={i} position={pos} scale={[1.6, 1.2, 1]}>
+          <spriteMaterial ref={(m) => { if (m) mats.current[i] = m; }} map={tex} color="#ffa51f" blending={THREE.AdditiveBlending} transparent depthWrite={false} />
+        </sprite>
+      ))}
+    </>
+  );
+}
+
+function CrashCar({ c }: { c: (typeof CRASH_CARS)[number] }) {
+  const gltf = useGLTF(c.url);
+  const ref = useRef<THREE.Group>(null);
+  const prep = useMemo(() => prepare(gltf.scene, c.length), [gltf, c.length]);
+  useFrame(() => {
+    if (!ref.current) return;
+    ref.current.position.set(c.lane, 0, -crashDistance() + c.dz);
+    ref.current.scale.setScalar(story.carScale);
+  });
+  return (
+    <group ref={ref} rotation-y={(c.flip ? 0 : Math.PI) + c.yaw}>
+      <primitive object={prep.root} />
+      <Hazard p={prep} />
+    </group>
+  );
+}
+
+function Crash() {
+  const tmp = useMemo(() => new THREE.Vector3(), []);
+  return (
+    <>
+      {CRASH_CARS.map((c, i) => (
+        <CrashCar key={i} c={c} />
+      ))}
+      <Tag id="crash" at={() => tmp.set(0, 8 * story.carScale, -crashDistance() - 4)} />
+    </>
+  );
+}
+
+function TowerModel({ at, getPos }: { at: THREE.Vector3; getPos?: boolean }) {
+  const gltf = useGLTF("/models/radio-tower.glb");
+  const ref = useRef<THREE.Group>(null);
+  const obj = useMemo(() => {
+    const c = gltf.scene.clone(true);
+    const box = new THREE.Box3().setFromObject(c);
+    const size = box.getSize(new THREE.Vector3());
+    const ctr = box.getCenter(new THREE.Vector3());
+    c.position.set(-ctr.x, -box.min.y, -ctr.z);
+    const g = new THREE.Group();
+    g.add(c);
+    g.scale.setScalar(26 / size.y);
+    return g;
+  }, [gltf]);
+  useFrame(() => {
+    if (!ref.current) return;
+    if (getPos) ref.current.position.set(at.x, 0, -crashDistance() - 14);
+    else ref.current.position.copy(at);
+    ref.current.scale.setScalar(1 + 0.9 * story.lift);
+    ref.current.visible = story.p > 0.55;
+  });
+  return (
+    <group ref={ref} position={at}>
+      <primitive object={obj} />
+    </group>
+  );
+}
+
+function Towers() {
+  useFrame(() => {
+    TOWER_B.set(-30, 0, -crashDistance() - 14);
+  });
+  const s = () => 1 + 0.9 * story.lift;
+  void s;
+  return (
+    <>
+      <TowerModel at={TOWER_A} />
+      <TowerModel at={TOWER_B} getPos />
+      <Tag id="towerA" position={[TOWER_A.x, 34 * (1 + 0.9 * story.lift), TOWER_A.z]} />
+    </>
+  );
+}
+
+const TOP_A = new THREE.Vector3();
+const TOP_B = new THREE.Vector3();
+const TOP_C = new THREE.Vector3();
+
+function Link({ from, to, color, a, b, speedDot = 0.5 }: { from: () => THREE.Vector3; to: () => THREE.Vector3; color: string; a: number; b: number; speedDot?: number }) {
+  const line = useRef<any>(null);
+  const dot = useRef<THREE.Sprite>(null);
+  const tex = useGlowTexture();
+  const pts = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(1, 1, 1)], []);
+  useFrame(({ clock }) => {
+    const vis = smooth(a, b, story.p);
+    const f = from();
+    const t = to();
+    if (line.current) {
+      line.current.geometry.setPositions([f.x, f.y, f.z, t.x, t.y, t.z]);
+      line.current.visible = vis > 0.01 && story.p > 0.58;
+      line.current.material.opacity = vis * 0.95;
+      line.current.material.dashOffset = -clock.elapsedTime * 1.2;
+      line.current.computeLineDistances?.();
+    }
+    if (dot.current) {
+      const k = (clock.elapsedTime * speedDot) % 1;
+      dot.current.position.lerpVectors(f, t, k);
+      dot.current.visible = vis > 0.3;
+      dot.current.scale.setScalar(5 + 3 * story.lift);
+    }
+  });
+  return (
+    <>
+      <Line ref={line} points={pts} color={color} lineWidth={2.2} dashed dashSize={3} gapSize={2.2} transparent depthWrite={false} />
+      <sprite ref={dot}>
+        <spriteMaterial map={tex} color={color} blending={THREE.AdditiveBlending} transparent depthWrite={false} fog={false} />
+      </sprite>
+    </>
+  );
+}
+
+function Signals() {
+  const topA = () => TOP_A.set(TOWER_A.x, 22 * (1 + 0.9 * story.lift), TOWER_A.z);
+  const topB = () => TOP_B.set(TOWER_B.x, 22 * (1 + 0.9 * story.lift), TOWER_B.z);
+  return (
+    <>
+      <Link from={() => HERO_POS.set(LANES[1], 3 * story.carScale, 0)} to={topA} color="#ffcc66" a={0.72} b={0.76} />
+      {[0, 1, 2].map((i) => (
+        <Link key={i} from={() => TRAFFIC_POS[i]} to={topA} color="#ffcc66" a={0.75 + i * 0.01} b={0.79 + i * 0.01} speedDot={0.4 + i * 0.07} />
+      ))}
+      {[0, 1, 2].map((i) => (
+        <Link
+          key={"s" + i}
+          from={() => CRASH_POS.set(CRASH_CARS[i].lane, 3 * story.carScale, -crashDistance() + CRASH_CARS[i].dz)}
+          to={topB}
+          color="#ff5a3c"
+          a={0.78 + i * 0.01}
+          b={0.82 + i * 0.01}
+          speedDot={0.3 + i * 0.05}
+        />
+      ))}
+      <Tag id="towerB" at={() => TOP_C.set(TOWER_B.x, 44, TOWER_B.z)} />
+    </>
   );
 }
 
@@ -377,17 +594,25 @@ function Rig() {
     const k = 1 - Math.exp(-dt * 6);
     story.p += (story.target - story.p) * k;
     const p = story.p;
-    story.travel = p * 520;
+
+    // distance driven: steady, then the car brakes to a stop once the warning arrives
+    const brake = Math.min(1, Math.max(0, (p - 0.86) / 0.07));
+    story.travel = 700 * (Math.min(p, 0.86) + 0.035 * (2 * brake - brake * brake));
 
     const a = smooth(0, 0.18, p); // intro push-in
-    camera.position.set(lerp(4.2, 0, a), lerp(3.4, 1.7, a), lerp(15, 6.6, a));
-    look.set(lerp(0.4, 0, a), lerp(1.2, 1.1, a), lerp(-4, -14, a));
+    const l = smooth(0.62, 0.78, p); // camera lifts for the reveal
+    story.lift = l;
+    story.carScale = 1 + 2.4 * l;
+
+    const px = lerp(4.2, 0, a), py = lerp(3.4, 1.7, a), pz = lerp(15, 6.6, a);
+    camera.position.set(lerp(px, -66, l), lerp(py, 112, l), lerp(pz, 62, l));
+    look.set(lerp(lerp(0.4, 0, a), 8, l), lerp(lerp(1.2, 1.1, a), 0, l), lerp(lerp(-4, -14, a), -105, l));
     camera.lookAt(look);
-    (camera as THREE.PerspectiveCamera).fov = lerp(34, 46, a);
+    (camera as THREE.PerspectiveCamera).fov = lerp(lerp(34, 46, a), 50, l);
     camera.updateProjectionMatrix();
 
     const fog = scene.fog as THREE.FogExp2;
-    fog.density = lerp(0.016, 0.034, smooth(0.15, 1, clamp01(p)));
+    fog.density = densityFor(visibilityAt(p));
   });
   return null;
 }
@@ -408,8 +633,11 @@ function Content() {
       <RoadSides />
       <Hero />
       {TRAFFIC.map((t, i) => (
-        <TrafficCar key={i} t={t} />
+        <TrafficCar key={i} t={t} idx={i < 4 ? i : undefined} />
       ))}
+      <Crash />
+      <Towers />
+      <Signals />
       <Rig />
     </>
   );
@@ -420,7 +648,7 @@ export default function Scene() {
     <Canvas
       dpr={[1, 1.5]}
       gl={{ antialias: true, powerPreference: "high-performance" }}
-      camera={{ fov: 34, near: 0.1, far: 500, position: [4.2, 3.4, 15] }}
+      camera={{ fov: 34, near: 0.1, far: 900, position: [4.2, 3.4, 15] }}
     >
       <Suspense fallback={null}>
         <Content />
@@ -434,4 +662,4 @@ export default function Scene() {
   );
 }
 
-[...TREE_FILES, "/models/ferrari.glb", "/models/rolls-royce.glb", "/models/camaro-zl1.glb", "/models/car-ignition.glb"].forEach((u) => useGLTF.preload(u));
+[...TREE_FILES, "/models/ferrari.glb", "/models/rolls-royce.glb", "/models/camaro-zl1.glb", "/models/car-ignition.glb", "/models/radio-tower.glb"].forEach((u) => useGLTF.preload(u));

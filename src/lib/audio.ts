@@ -60,3 +60,21 @@ export function setSpeed(speed: number) {
   lowpass.frequency.setTargetAtTime(220 + speed * 520, t, 0.2);
   master.gain.setTargetAtTime(0.35 + speed * 0.35, t, 0.3);
 }
+
+// Alert chime for the phone notification. Plays only if the visitor turned sound on.
+export function chime() {
+  if (!ctx || !on) return;
+  const t = ctx.currentTime;
+  [880, 1174.7, 880].forEach((f, i) => {
+    const o = ctx!.createOscillator();
+    const g = ctx!.createGain();
+    o.type = "sine";
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0, t + i * 0.18);
+    g.gain.linearRampToValueAtTime(0.28, t + i * 0.18 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.18 + 0.5);
+    o.connect(g).connect(ctx!.destination);
+    o.start(t + i * 0.18);
+    o.stop(t + i * 0.18 + 0.55);
+  });
+}

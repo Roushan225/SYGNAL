@@ -305,20 +305,20 @@ function StepDiagram({ step }: { step: string }) {
     case "06":
       return (
         <svg viewBox="0 0 540 175" className="how-svg" role="img" aria-label="Upstream warning zone expanding 250 to 300+ metres behind the stopped queue">
-          <rect x="20" y="48" width="500" height="76" rx="10" fill="#0d1e36" stroke="rgba(58,118,255,0.28)" />
-          <rect x="24" y="50" width="350" height="72" rx="8" fill="rgba(58,118,255,0.16)" />
-          <text x="195" y="70" textAnchor="middle" fill="#88b0ff" fontSize="11.5" fontWeight="600">
+          <rect x="20" y="48" width="500" height="72" rx="10" fill="#0d1e36" stroke="rgba(58,118,255,0.28)" />
+          <rect x="24" y="50" width="350" height="68" rx="8" fill="rgba(58,118,255,0.16)" />
+          <rect x="64" y="80" width="32" height="16" rx="4" fill="#ffffff" />
+          <rect x="172" y="80" width="32" height="16" rx="4" fill="#cbd8e8" />
+          <path d="M270 28 L195 78" stroke="#88b0ff" strokeWidth="1.8" strokeDasharray="5 5" className="prob-signal-arc" />
+          <path d="M270 28 L96 78" stroke="#88b0ff" strokeWidth="1.8" strokeDasharray="5 5" className="prob-signal-arc" />
+          <circle cx="270" cy="24" r="5" fill="#88b0ff" />
+          <rect x="404" y="78" width="32" height="16" rx="4" fill="#5e728a" stroke="#ef5b4f" strokeWidth="1.4" />
+          <rect x="444" y="60" width="30" height="15" rx="4" fill="#5e728a" stroke="#ef5b4f" strokeWidth="1.4" />
+          <text x="440" y="110" textAnchor="middle" fill="#ffb8b1" fontSize="10.5">Queue tail</text>
+          <text x="195" y="138" textAnchor="middle" fill="#88b0ff" fontSize="11.5" fontWeight="600">
             ← 250–300 m+ UPSTREAM WARNING CORRIDOR
           </text>
-          <rect x="64" y="84" width="32" height="16" rx="4" fill="#ffffff" />
-          <rect x="172" y="84" width="32" height="16" rx="4" fill="#cbd8e8" />
-          <path d="M270 28 L195 82" stroke="#88b0ff" strokeWidth="1.8" strokeDasharray="5 5" className="prob-signal-arc" />
-          <path d="M270 28 L96 82" stroke="#88b0ff" strokeWidth="1.8" strokeDasharray="5 5" className="prob-signal-arc" />
-          <circle cx="270" cy="24" r="5" fill="#88b0ff" />
-          <rect x="404" y="82" width="32" height="16" rx="4" fill="#5e728a" stroke="#ef5b4f" strokeWidth="1.4" />
-          <rect x="444" y="64" width="30" height="15" rx="4" fill="#5e728a" stroke="#ef5b4f" strokeWidth="1.4" />
-          <text x="440" y="114" textAnchor="middle" fill="#ffb8b1" fontSize="10.5">Queue tail</text>
-          <text x="270" y="154" textAnchor="middle" fill="#9cb0c9" fontSize="11">
+          <text x="270" y="160" textAnchor="middle" fill="#9cb0c9" fontSize="11">
             Pluggable Telecom Alert Adapter · No driver app required (Roadmap)
           </text>
         </svg>

@@ -56,8 +56,8 @@ function Visual() {
           <span>now</span>
         </div>
         <p className="alert-title">Stopped traffic ahead</p>
-        <p className="alert-body">This highway, northbound, about 500 m ahead. Slow down now.</p>
-        <p className="alert-note">Simulated alert · no app installed</p>
+        <p className="alert-body">This highway, northbound, about 300 m ahead. Slow down now.</p>
+        <p className="alert-note">Simulated alert · telecom delivery is roadmap</p>
       </div>
     </div>
   );
@@ -141,7 +141,7 @@ export default function Hero() {
             ))}
           </h1>
           <p className="hero-lede">
-            Veil detects traffic that has suddenly stopped in fog and sends a warning to every phone on the road behind it. No app to install.
+            Veil spots traffic that has suddenly stopped in fog and warns the cars behind early enough to brake. Shown here in simulation; delivery over a telecom alert channel is the next step.
           </p>
           <div className="hero-cta">
             <button className="btn btn-lg" onClick={() => go("story")}>

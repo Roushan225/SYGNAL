@@ -440,7 +440,7 @@ function TrafficCar({ t, idx }: { t: Traffic; idx?: number }) {
 
 /* ----------------------------------------------------- reveal: crash, towers, signals */
 
-// The crash is shown compressed: really about 500 m ahead, drawn closer so it fits the shot.
+// The crash is drawn closer than real life so it fits the shot.
 function crashDistance() {
   return CRASH_C0 - story.travel;
 }

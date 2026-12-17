@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import Lenis from "lenis";
 import { clamp01, smooth, story, visibilityAt } from "@/lib/progress";
-import { chime, setSpeed, toggleSound } from "@/lib/audio";
+import { chime, setSpeed, speakAlert, toggleSound } from "@/lib/audio";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
@@ -13,10 +13,10 @@ const TRACK_VH = 1500;
 // text labels that follow things in the 3D scene: id, words, when they appear and fade
 const LABELS = [
   { id: "hero", text: "You are here", a: 0.64, b: 0.7, small: false },
-  { id: "bc", text: "Warning sent to every phone near this road", a: 0.89, b: 0.905, small: false },
+  { id: "bc", text: "Warning goes out to the cars behind. Telecom delivery is roadmap", a: 0.89, b: 0.905, small: false },
   { id: "veil", text: "Veil engine: detects the stop", a: 0.82, b: 0.85, small: false },
   { id: "coords", text: "28.1042 N, 76.9871 E · 92 km/h · north", a: 0.68, b: 0.72, small: true },
-  { id: "crash", text: "Crash. Cars stopped, 500 m ahead", a: 0.66, b: 0.72, small: false },
+  { id: "crash", text: "Crash. Cars stopped ahead", a: 0.66, b: 0.72, small: false },
   { id: "towerA", text: "Cell tower", a: 0.66, b: 0.72, small: false },
   { id: "towerB", text: "Same position again and again · 0 km/h", a: 0.82, b: 0.86, small: true },
 ];
@@ -95,7 +95,7 @@ export default function Story() {
           el.className = red ? "cell red" : amber ? "cell amber" : "cell";
         });
         if (sysVerdict.current) {
-          sysVerdict.current.textContent = n === 0 ? "No danger detected" : n < 3 ? "Advisory: traffic slowing ahead" : "Traffic has stopped. Warning every car behind, up to 2 km back.";
+          sysVerdict.current.textContent = n === 0 ? "No danger detected" : n < 3 ? "Advisory: traffic slowing ahead" : "Traffic has stopped. Warning the cars behind, 250 to 300 m or more before the queue.";
           sysVerdict.current.dataset.state = n === 3 ? "stop" : n > 0 ? "adv" : "ok";
         }
       }
@@ -107,6 +107,7 @@ export default function Story() {
         if (p > 0.925 && !chimed) {
           chimed = true;
           chime();
+          setTimeout(speakAlert, 900);
         }
         if (p < 0.9) chimed = false;
       }
@@ -185,8 +186,8 @@ export default function Story() {
           <span>now</span>
         </div>
         <p className="phone-title">Stopped traffic ahead</p>
-        <p className="phone-body">This highway, northbound, about 500 m ahead. Slow down now.</p>
-        <p className="phone-note">Simulated alert · no app installed</p>
+        <p className="phone-body">This highway, northbound, about 300 m ahead. Slow down now.</p>
+        <p className="phone-note">Simulated alert · telecom delivery is roadmap</p>
       </div>
 
       <p className="tag">Simulated demo</p>

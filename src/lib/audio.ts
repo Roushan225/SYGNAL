@@ -78,3 +78,17 @@ export function chime() {
     o.stop(t + i * 0.18 + 0.55);
   });
 }
+
+// Spoken alert, English then Hindi, with the browser's own voices (simulated; the plan is Amazon Polly).
+export function speakAlert() {
+  if (!soundOn() || typeof speechSynthesis === "undefined") return;
+  speechSynthesis.cancel();
+  const say = (text: string, lang: string) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  };
+  say("Stopped traffic ahead. Slow down now.", "en-IN");
+  say("आगे ट्रैफिक रुका हुआ है। धीरे चलिए।", "hi-IN");
+}

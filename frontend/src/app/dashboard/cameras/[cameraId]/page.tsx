@@ -3,15 +3,20 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import AccessDenied from "@/components/ahead/AccessDenied";
 import AppShell from "@/components/ahead/AppShell";
-import { DEMO_CAMERAS, DEMO_SEGMENTS, DEMO_ZONES } from "@/data/ahead-seed";
 import { getDefaultRouteForRole, getServerSession } from "@/lib/ahead/auth";
 import {
   formatIstTimestamp,
   getFreshnessBadgeClasses,
   getFreshnessFromStatus,
 } from "@/lib/ahead/format";
+import {
+  getAllSegments,
+  getCameraById,
+  getLatestCameraJobFromStore,
+  getLatestClipFromDb,
+  getZoneById,
+} from "@/lib/ahead/repository";
 import { canAccessCamera, getScopedDataForSession } from "@/lib/ahead/scope";
-import { getLatestJobForCamera, readClipMetadata } from "@/lib/ahead/video-storage";
 
 async function CameraDetailContent({
   params,
@@ -22,10 +27,10 @@ async function CameraDetailContent({
   const session = await getServerSession();
   if (!session) redirect("/login");
 
-  const camera = DEMO_CAMERAS.find((c) => c.id === cameraId);
+  const camera = await getCameraById(cameraId);
   if (!camera) notFound();
 
-  if (!canAccessCamera(session, cameraId)) {
+  if (!(await canAccessCamera(session, cameraId))) {
     return (
       <AccessDenied
         title="Camera Access Restricted"
@@ -36,15 +41,16 @@ async function CameraDetailContent({
     );
   }
 
-  const { zones } = getScopedDataForSession(session);
-  const zone = DEMO_ZONES.find((z) => z.id === camera.zoneId);
-  const segment = DEMO_SEGMENTS.find((s) => s.id === camera.segmentId);
+  const [{ zones }, zone, allSegments, clip, latestJob] =
+    await Promise.all([
+      getScopedDataForSession(session),
+      getZoneById(camera.zoneId),
+      getAllSegments(),
+      getLatestClipFromDb(camera.id),
+      getLatestCameraJobFromStore(camera.id),
+    ]);
+  const segment = allSegments.find((s) => s.id === camera.segmentId);
   const freshness = getFreshnessFromStatus(camera.connectionStatus);
-
-  const [clip, latestJob] = await Promise.all([
-    readClipMetadata(camera.id),
-    getLatestJobForCamera(camera.id),
-  ]);
 
   return (
     <AppShell
@@ -82,7 +88,7 @@ async function CameraDetailContent({
               freshness
             )}`}
           >
-            {freshness} (Demo Topology)
+            {freshness}
           </span>
         </header>
 

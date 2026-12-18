@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/ahead/auth";
 import { canAccessControlRoom, canAccessZone } from "@/lib/ahead/scope";
-import {
-  collectAndValidateCorridorJobs,
-  readCorridorSession,
-} from "@/lib/ahead/corridor";
+import { collectAndValidateCorridorJobs } from "@/lib/ahead/corridor";
 import { runGroqCorridorReasoning } from "@/lib/ahead/groq-engine";
 import {
+  getCorridorFromStore,
   persistCorridorToStore,
   recordAuditToStore,
 } from "@/lib/ahead/repository";
@@ -31,13 +29,13 @@ export async function GET(
   }
 
   const { sessionId } = await context.params;
-  const corridor = await readCorridorSession(sessionId);
+  const corridor = await getCorridorFromStore(sessionId);
   if (!corridor) {
     return NextResponse.json({ error: "Corridor session not found." }, { status: 404 });
   }
   if (
     userSession.role === "zone_operator" &&
-    !canAccessZone(userSession, corridor.zoneId)
+    !(await canAccessZone(userSession, corridor.zoneId))
   ) {
     return NextResponse.json({ error: "Zone access denied." }, { status: 403 });
   }
@@ -83,13 +81,13 @@ export async function POST(
   }
 
   const { sessionId } = await context.params;
-  const corridor = await readCorridorSession(sessionId);
+  const corridor = await getCorridorFromStore(sessionId);
   if (!corridor) {
     return NextResponse.json({ error: "Corridor session not found." }, { status: 404 });
   }
   if (
     userSession.role === "zone_operator" &&
-    !canAccessZone(userSession, corridor.zoneId)
+    !(await canAccessZone(userSession, corridor.zoneId))
   ) {
     return NextResponse.json({ error: "Zone access denied." }, { status: 403 });
   }
@@ -169,10 +167,16 @@ export async function POST(
 }
 
 const VALID_DECISIONS = new Set<RecommendationDecision>([
-  "pending",
+  "in_progress",
+  "completed",
+  "dismissed",
+]);
+
+const FINAL_DECISIONS = new Set<RecommendationDecision>([
+  "completed",
+  "dismissed",
   "approved",
   "rejected",
-  "escalated",
 ]);
 
 export async function PATCH(
@@ -188,7 +192,7 @@ export async function PATCH(
   }
 
   const { sessionId } = await context.params;
-  const corridor = await readCorridorSession(sessionId);
+  const corridor = await getCorridorFromStore(sessionId);
   if (!corridor || !corridor.groqAssessment) {
     return NextResponse.json(
       { error: "Corridor assessment not found." },
@@ -197,7 +201,7 @@ export async function PATCH(
   }
   if (
     userSession.role === "zone_operator" &&
-    !canAccessZone(userSession, corridor.zoneId)
+    !(await canAccessZone(userSession, corridor.zoneId))
   ) {
     return NextResponse.json({ error: "Zone access denied." }, { status: 403 });
   }
@@ -216,6 +220,33 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid decision payload." }, { status: 400 });
   }
 
+  const trimmedNote = typeof body.operatorNote === "string" ? body.operatorNote.trim().slice(0, 300) : "";
+  if (body.decision === "dismissed" && !trimmedNote) {
+    return NextResponse.json(
+      { error: "Please provide a short reason for dismissing this recommendation." },
+      { status: 400 }
+    );
+  }
+
+  const allItems = [
+    ...corridor.groqAssessment.recommendedImmediateMeasures,
+    ...corridor.groqAssessment.recommendedPreventiveMeasures,
+    ...corridor.groqAssessment.suggestedAuthorityActions,
+  ];
+  const targetItem = allItems.find((item) => item.id === body.recommendationId);
+  if (!targetItem) {
+    return NextResponse.json({ error: "Recommendation not found." }, { status: 404 });
+  }
+  if (FINAL_DECISIONS.has(targetItem.decision)) {
+    return NextResponse.json(
+      { error: `Action is already ${targetItem.decision} and cannot be changed.` },
+      { status: 409 }
+    );
+  }
+  if (targetItem.decision === body.decision) {
+    return NextResponse.json({ session: corridor });
+  }
+
   const updateList = (list: GroqRecommendationItem[]): GroqRecommendationItem[] =>
     list.map((item) =>
       item.id === body.recommendationId
@@ -224,10 +255,7 @@ export async function PATCH(
             decision: body.decision!,
             decidedBy: userSession.name,
             decidedAt: new Date().toISOString(),
-            operatorNote:
-              typeof body.operatorNote === "string"
-                ? body.operatorNote.slice(0, 300)
-                : item.operatorNote,
+            operatorNote: trimmedNote || item.operatorNote,
           }
         : item
     );
@@ -249,13 +277,19 @@ export async function PATCH(
   };
 
   await persistCorridorToStore(updated);
+  const tag =
+    body.decision === "completed"
+      ? "[COMPLETED] Action Marked as Done"
+      : body.decision === "in_progress"
+      ? "[IN_PROGRESS] Action Marked In Progress"
+      : "[DISMISSED] Action Dismissed";
   await recordAuditToStore({
     actor: userSession.name,
-    action: `Recommendation ${body.decision}`,
+    action: tag,
     zoneId: corridor.zoneId,
     sessionId: corridor.sessionId,
-    details: `Recommendation ${body.recommendationId} marked ${body.decision}${
-      body.operatorNote ? `: ${body.operatorNote}` : ""
+    details: `"${targetItem.action}" (${body.recommendationId}) -> ${body.decision.toUpperCase()}${
+      trimmedNote ? ` · Note/Reason: ${trimmedNote}` : ""
     }`,
     dataSource: "Operator-Reported",
   });

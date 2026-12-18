@@ -1,11 +1,12 @@
-import fs from "node:fs/promises";
-import path from "node:path";
-import { DEMO_CAMERAS, DEMO_ZONES } from "@/data/ahead-seed";
+import {
+  getAllCameras,
+  getCustomZonesFromDb,
+  getLatestWeatherFromDb,
+  getZoneById,
+  saveCustomZoneToDb,
+  saveWeatherToDb,
+} from "@/lib/ahead/repository";
 import type { CustomZoneRecord, WeatherObservation } from "@/lib/ahead/types";
-import { safeId, STORAGE_ROOT } from "@/lib/ahead/video-storage";
-
-const WEATHER_DIR = path.join(STORAGE_ROOT, "weather");
-const CUSTOM_ZONES_DIR = path.join(STORAGE_ROOT, "custom-zones");
 
 export function getWeatherTtlSeconds(): number {
   const parsed = Number(process.env.AHEAD_WEATHER_TTL_SEC);
@@ -47,76 +48,37 @@ export function isPointInPolygon(
   return inside;
 }
 
-export function findCamerasInPolygon(polygon: [number, number][]): string[] {
-  return DEMO_CAMERAS.filter((c) => isPointInPolygon([c.lat, c.lng], polygon)).map(
-    (c) => c.id
-  );
+export async function findCamerasInPolygon(
+  polygon: [number, number][]
+): Promise<string[]> {
+  const cameras = await getAllCameras();
+  return cameras
+    .filter((c) => isPointInPolygon([c.lat, c.lng], polygon))
+    .map((c) => c.id);
 }
 
 export async function readCustomZones(): Promise<CustomZoneRecord[]> {
-  try {
-    const files = await fs.readdir(CUSTOM_ZONES_DIR);
-    const out: CustomZoneRecord[] = [];
-    for (const f of files) {
-      if (!f.endsWith(".json")) continue;
-      const raw = await fs.readFile(path.join(CUSTOM_ZONES_DIR, f), "utf8");
-      out.push(JSON.parse(raw) as CustomZoneRecord);
-    }
-    return out;
-  } catch {
-    return [];
-  }
+  return getCustomZonesFromDb();
 }
 
 export async function saveCustomZone(zone: CustomZoneRecord): Promise<void> {
-  await fs.mkdir(CUSTOM_ZONES_DIR, { recursive: true });
-  await fs.writeFile(
-    path.join(CUSTOM_ZONES_DIR, `${safeId(zone.id)}.json`),
-    JSON.stringify(zone, null, 2),
-    "utf8"
-  );
+  await saveCustomZoneToDb(zone);
 }
 
 export async function getZoneByIdOrCustom(zoneId: string) {
-  const seed = DEMO_ZONES.find((z) => z.id === zoneId);
-  if (seed) return seed;
-  const customs = await readCustomZones();
-  return customs.find((z) => z.id === zoneId) ?? null;
-}
-
-async function readCachedWeather(
-  zoneId: string
-): Promise<WeatherObservation | null> {
-  try {
-    const raw = await fs.readFile(
-      path.join(WEATHER_DIR, `${safeId(zoneId)}.json`),
-      "utf8"
-    );
-    return JSON.parse(raw) as WeatherObservation;
-  } catch {
-    return null;
-  }
-}
-
-async function writeCachedWeather(obs: WeatherObservation): Promise<void> {
-  await fs.mkdir(WEATHER_DIR, { recursive: true });
-  await fs.writeFile(
-    path.join(WEATHER_DIR, `${safeId(obs.zoneId)}.json`),
-    JSON.stringify(obs, null, 2),
-    "utf8"
-  );
+  return getZoneById(zoneId);
 }
 
 export async function getZoneWeather(
   zoneId: string,
   options?: { forceRefresh?: boolean }
 ): Promise<WeatherObservation | null> {
-  const zone = await getZoneByIdOrCustom(zoneId);
+  const zone = await getZoneById(zoneId);
   if (!zone) return null;
 
   const centroid = calculatePolygonCentroid(zone.polygon);
   const ttlSeconds = getWeatherTtlSeconds();
-  const cached = await readCachedWeather(zoneId);
+  const cached = await getLatestWeatherFromDb(zoneId);
 
   if (cached && !options?.forceRefresh) {
     const ageMs = Date.now() - new Date(cached.fetchedAt).getTime();
@@ -248,7 +210,7 @@ export async function getZoneWeather(
       error: null,
     };
 
-    await writeCachedWeather(obs);
+    await saveWeatherToDb(obs);
     return obs;
   } catch (err) {
     const message =

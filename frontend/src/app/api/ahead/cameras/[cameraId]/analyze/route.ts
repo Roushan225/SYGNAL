@@ -4,7 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/ahead/auth";
-import { persistJobToStore } from "@/lib/ahead/repository";
+import { isDatabaseConfigured } from "@/lib/ahead/db";
+import {
+  getCameraById,
+  getJobFromStore,
+  getLatestCameraJobFromStore,
+  persistJobToStore,
+  recordAuditToStore,
+} from "@/lib/ahead/repository";
 import { canAccessCamera } from "@/lib/ahead/scope";
 import type { OperatorReviewStatus, VideoAnalysisJob } from "@/lib/ahead/types";
 import {
@@ -42,15 +49,27 @@ export async function GET(
   }
 
   const { cameraId } = await context.params;
-  if (!canAccessCamera(session, cameraId)) {
+  if (!(await canAccessCamera(session, cameraId))) {
     return NextResponse.json({ error: "Access denied for this camera." }, { status: 403 });
   }
 
   const url = new URL(request.url);
   const jobId = url.searchParams.get("jobId");
-  const job = jobId
-    ? await readJob(jobId)
-    : await getLatestJobForCamera(cameraId);
+  let job: VideoAnalysisJob | null = null;
+  if (isDatabaseConfigured()) {
+    const dbJob = jobId
+      ? await getJobFromStore(jobId)
+      : await getLatestCameraJobFromStore(cameraId);
+    if (dbJob && (dbJob.status === "queued" || dbJob.status === "processing")) {
+      job = (await readJob(dbJob.jobId)) ?? dbJob;
+    } else {
+      job = dbJob;
+    }
+  } else {
+    job = jobId
+      ? await readJob(jobId)
+      : await getLatestJobForCamera(cameraId);
+  }
 
   if (job && job.cameraId !== safeId(cameraId)) {
     return NextResponse.json({ error: "Job does not belong to this camera." }, { status: 403 });
@@ -69,7 +88,7 @@ export async function POST(
   }
 
   const { cameraId } = await context.params;
-  if (!canAccessCamera(session, cameraId)) {
+  if (!(await canAccessCamera(session, cameraId))) {
     return NextResponse.json({ error: "Access denied for this camera." }, { status: 403 });
   }
 
@@ -91,7 +110,9 @@ export async function POST(
   }
 
   // Concurrency guard: return existing active job if one is genuinely running (< 130s old)
-  const existing = await getLatestJobForCamera(id);
+  const existing = isDatabaseConfigured()
+    ? await getLatestCameraJobFromStore(id)
+    : await getLatestJobForCamera(id);
   if (
     existing &&
     (existing.status === "queued" || existing.status === "processing")
@@ -149,6 +170,7 @@ export async function POST(
     createdAt: new Date().toISOString(),
   };
 
+  await writeJob(job);
   await persistJobToStore(job);
   await setLatestJobForCamera(id, jobId);
 
@@ -186,7 +208,7 @@ export async function POST(
     child.kill("SIGKILL");
     void readJob(jobId).then(async (latest) => {
       if (latest && (latest.status === "queued" || latest.status === "processing")) {
-        await writeJob({
+        await persistJobToStore({
           ...latest,
           status: "failed",
           finishedAt: new Date().toISOString(),
@@ -199,19 +221,25 @@ export async function POST(
 
   child.on("close", (code) => {
     clearTimeout(timeoutHandle);
-    if (code !== 0) {
-      void readJob(jobId).then(async (latest) => {
-        if (latest && latest.status !== "failed" && latest.status !== "completed" && latest.status !== "completed_with_warnings") {
-          await writeJob({
-            ...latest,
-            status: "failed",
-            finishedAt: new Date().toISOString(),
-            error: "Video analysis failed unexpectedly.",
-            technicalError: stderr.trim() || `Worker exited with code ${code}`,
-          });
-        }
-      });
-    }
+    void readJob(jobId).then(async (latest) => {
+      const base = latest ?? job;
+      if (
+        code !== 0 &&
+        base.status !== "failed" &&
+        base.status !== "completed" &&
+        base.status !== "completed_with_warnings"
+      ) {
+        await persistJobToStore({
+          ...base,
+          status: "failed",
+          finishedAt: new Date().toISOString(),
+          error: "Video analysis failed unexpectedly.",
+          technicalError: stderr.trim() || `Worker exited with code ${code}`,
+        });
+      } else if (latest) {
+        await persistJobToStore(latest);
+      }
+    });
   });
 
   return NextResponse.json({ job }, { status: 202 });
@@ -234,7 +262,7 @@ export async function PATCH(
   }
 
   const { cameraId } = await context.params;
-  if (!canAccessCamera(session, cameraId)) {
+  if (!(await canAccessCamera(session, cameraId))) {
     return NextResponse.json({ error: "Access denied for this camera." }, { status: 403 });
   }
 
@@ -248,7 +276,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid review payload." }, { status: 400 });
   }
 
-  const job = await readJob(body.jobId);
+  const job = (await readJob(body.jobId)) ?? (await getJobFromStore(body.jobId));
   if (!job || job.cameraId !== safeId(cameraId)) {
     return NextResponse.json({ error: "Analysis job not found." }, { status: 404 });
   }
@@ -265,5 +293,15 @@ export async function PATCH(
   };
 
   await persistJobToStore(updated);
+  const cam = await getCameraById(safeId(cameraId));
+  await recordAuditToStore({
+    actor: session.name,
+    action: `Camera Review: ${body.reviewStatus}`,
+    zoneId: cam?.zoneId ?? "zone-a",
+    details: `${safeId(cameraId).toUpperCase()} job ${body.jobId} marked ${body.reviewStatus}${
+      body.operatorNote ? `: ${body.operatorNote.slice(0, 120)}` : ""
+    }.`,
+    dataSource: "Operator-Reported",
+  });
   return NextResponse.json({ job: updated });
 }

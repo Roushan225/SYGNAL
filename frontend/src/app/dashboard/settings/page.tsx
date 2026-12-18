@@ -21,7 +21,7 @@ async function SettingsContent() {
     );
   }
 
-  const { zones } = getScopedDataForSession(session);
+  const { zones } = await getScopedDataForSession(session);
   const [rdsHealth, s3Health] = await Promise.all([
     checkDatabaseHealth(),
     checkS3Health(),

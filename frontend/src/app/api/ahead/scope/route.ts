@@ -14,9 +14,8 @@ export async function GET() {
     );
   }
 
-  const data = getScopedDataForSession(session);
+  const data = await getScopedDataForSession(session);
   return NextResponse.json({
-    simulated: true,
     role: session.role,
     ...data,
   });

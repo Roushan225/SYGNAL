@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { DEMO_CAMERAS, DEMO_SEGMENTS, DEMO_ZONES } from "@/data/ahead-seed";
 import { getServerSession } from "@/lib/ahead/auth";
+import { getAllCameras, getAllSegments, getZoneById } from "@/lib/ahead/repository";
 import { canAccessZone } from "@/lib/ahead/scope";
 
 export async function GET(
@@ -13,12 +13,12 @@ export async function GET(
   }
 
   const { zoneId } = await context.params;
-  const zone = DEMO_ZONES.find((z) => z.id === zoneId);
+  const zone = await getZoneById(zoneId);
   if (!zone) {
     return NextResponse.json({ error: "Zone not found." }, { status: 404 });
   }
 
-  if (!canAccessZone(session, zoneId)) {
+  if (!(await canAccessZone(session, zoneId))) {
     return NextResponse.json(
       {
         error: `Access denied. Your account (${session.role}) is not authorized to access ${zone.name}.`,
@@ -27,11 +27,14 @@ export async function GET(
     );
   }
 
-  const segments = DEMO_SEGMENTS.filter((s) => s.zoneId === zoneId);
-  const cameras = DEMO_CAMERAS.filter((c) => c.zoneId === zoneId);
+  const [allSegments, allCameras] = await Promise.all([
+    getAllSegments(),
+    getAllCameras(),
+  ]);
+  const segments = allSegments.filter((s) => s.zoneId === zoneId);
+  const cameras = allCameras.filter((c) => c.zoneId === zoneId);
 
   return NextResponse.json({
-    simulated: true,
     zone,
     segments,
     cameras,

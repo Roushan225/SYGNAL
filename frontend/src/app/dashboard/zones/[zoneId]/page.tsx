@@ -1,8 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import AccessDenied from "@/components/ahead/AccessDenied";
-import { DEMO_ZONES } from "@/data/ahead-seed";
 import { getDefaultRouteForRole, getServerSession } from "@/lib/ahead/auth";
+import { getZoneById } from "@/lib/ahead/repository";
 import { canAccessZone } from "@/lib/ahead/scope";
 
 async function ZoneRedirectContent({
@@ -14,10 +14,10 @@ async function ZoneRedirectContent({
   const session = await getServerSession();
   if (!session) redirect("/login");
 
-  const zone = DEMO_ZONES.find((z) => z.id === zoneId);
+  const zone = await getZoneById(zoneId);
   if (!zone) notFound();
 
-  if (!canAccessZone(session, zoneId)) {
+  if (!(await canAccessZone(session, zoneId))) {
     return (
       <AccessDenied
         title="Zone Access Restricted"

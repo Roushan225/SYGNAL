@@ -1,57 +1,19 @@
-import fs from "node:fs/promises";
-import path from "node:path";
-import { DEMO_CAMERAS, DEMO_SEGMENTS } from "@/data/ahead-seed";
+import {
+  getAllCameras,
+  getAllSegments,
+  getJobFromStore,
+  getLatestCameraJobFromStore,
+} from "@/lib/ahead/repository";
 import type {
   CorridorCameraInput,
   CorridorSession,
   VideoAnalysisJob,
 } from "@/lib/ahead/types";
-import { getLatestJobForCamera, readJob, safeId, STORAGE_ROOT } from "@/lib/ahead/video-storage";
+import { getLatestJobForCamera, readJob } from "@/lib/ahead/video-storage";
 
-const CORRIDORS_DIR = path.join(STORAGE_ROOT, "corridors");
-
-export async function readCorridorSession(
-  sessionId: string
-): Promise<CorridorSession | null> {
-  const id = safeId(sessionId);
-  try {
-    const raw = await fs.readFile(path.join(CORRIDORS_DIR, `${id}.json`), "utf8");
-    return JSON.parse(raw) as CorridorSession;
-  } catch {
-    return null;
-  }
-}
-
-export async function writeCorridorSession(
-  session: CorridorSession
-): Promise<void> {
-  const id = safeId(session.sessionId);
-  await fs.mkdir(CORRIDORS_DIR, { recursive: true });
-  const target = path.join(CORRIDORS_DIR, `${id}.json`);
-  const tmp = `${target}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(session, null, 2), "utf8");
-  await fs.rename(tmp, target);
-}
-
-export async function listCorridorSessions(): Promise<CorridorSession[]> {
-  try {
-    const files = await fs.readdir(CORRIDORS_DIR);
-    const out: CorridorSession[] = [];
-    for (const f of files) {
-      if (!f.endsWith(".json")) continue;
-      const raw = await fs.readFile(path.join(CORRIDORS_DIR, f), "utf8");
-      out.push(JSON.parse(raw) as CorridorSession);
-    }
-    out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return out;
-  } catch {
-    return [];
-  }
-}
-
-export function validateThreeCameraOrder(
+export async function validateThreeCameraOrder(
   cameras: CorridorCameraInput[]
-): { valid: boolean; errors: string[] } {
+): Promise<{ valid: boolean; errors: string[] }> {
   const errors: string[] = [];
   if (cameras.length < 3) {
     errors.push("At least 3 consecutive cameras are required for corridor correlation.");
@@ -63,12 +25,17 @@ export function validateThreeCameraOrder(
     errors.push("Each corridor camera slot must reference a distinct camera.");
   }
 
+  const [allCameras, allSegments] = await Promise.all([
+    getAllCameras(),
+    getAllSegments(),
+  ]);
+
   const directions = new Set<string>();
   const highways = new Set<string>();
 
   for (const slot of cameras) {
-    const cam = DEMO_CAMERAS.find((c) => c.id === slot.cameraId);
-    const seg = DEMO_SEGMENTS.find((s) => s.id === slot.segmentId);
+    const cam = allCameras.find((c) => c.id === slot.cameraId);
+    const seg = allSegments.find((s) => s.id === slot.segmentId);
     if (!cam) {
       errors.push(`Unknown camera: ${slot.cameraId}`);
       continue;
@@ -99,19 +66,25 @@ export async function collectAndValidateCorridorJobs(
   validationErrors: string[];
   comparisons: string[];
 }> {
+  const allCameras = await getAllCameras();
   const ordered = [...session.cameras].sort((a, b) => a.orderIndex - b.orderIndex);
   const validationErrors: string[] = [];
   const orderedJobs: Array<{ slot: CorridorCameraInput; job: VideoAnalysisJob | null }> = [];
 
   for (const slot of ordered) {
-    // Always resolve the latest job for this camera so replaced clips invalidate old jobs
+    // Prefer local worker JSON while processing, then RDS
+    const localLatest = await getLatestJobForCamera(slot.cameraId);
+    const dbLatest = await getLatestCameraJobFromStore(slot.cameraId);
     const job =
-      (await getLatestJobForCamera(slot.cameraId)) ??
-      (slot.jobId ? await readJob(slot.jobId) : null);
+      (localLatest && (localLatest.status === "queued" || localLatest.status === "processing")
+        ? localLatest
+        : dbLatest ?? localLatest) ??
+      (slot.jobId ? (await getJobFromStore(slot.jobId)) ?? (await readJob(slot.jobId)) : null);
+
     orderedJobs.push({ slot, job });
 
     const camName =
-      DEMO_CAMERAS.find((c) => c.id === slot.cameraId)?.name ?? slot.cameraId;
+      allCameras.find((c) => c.id === slot.cameraId)?.name ?? slot.cameraId;
 
     if (!job) {
       validationErrors.push(`${camName}: no uploaded & analysed video job found.`);
@@ -134,9 +107,9 @@ export async function collectAndValidateCorridorJobs(
       const upRes = up.job!.results!;
       const downRes = down.job!.results!;
       const upName =
-        DEMO_CAMERAS.find((c) => c.id === up.slot.cameraId)?.name ?? up.slot.cameraId;
+        allCameras.find((c) => c.id === up.slot.cameraId)?.name ?? up.slot.cameraId;
       const downName =
-        DEMO_CAMERAS.find((c) => c.id === down.slot.cameraId)?.name ??
+        allCameras.find((c) => c.id === down.slot.cameraId)?.name ??
         down.slot.cameraId;
 
       const upTrend = upRes.speedMetrics?.relativeMovementTrend ?? "insufficient_data";

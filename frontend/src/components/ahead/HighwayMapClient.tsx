@@ -168,7 +168,7 @@ export default function HighwayMapClient({
                     className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1"
                   >
                     <span className="font-semibold uppercase text-red-700">
-                      {a.severity} · Demo Baseline
+                      {a.severity} · RDS Incident
                     </span>
                     <p className="font-medium text-[#0b1d33]">{a.title}</p>
                   </div>

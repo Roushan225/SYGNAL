@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import Groq from "groq-sdk";
-import { DEMO_CAMERAS, DEMO_SEGMENTS } from "@/data/ahead-seed";
+import { getAllCameras, getAllSegments } from "@/lib/ahead/repository";
 import type {
   CorridorCameraInput,
   CorridorSession,
@@ -97,10 +97,15 @@ export async function runGroqCorridorReasoning(params: {
   const model = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b";
   const groq = new Groq({ apiKey });
 
+  const [allCameras, allSegments] = await Promise.all([
+    getAllCameras(),
+    getAllSegments(),
+  ]);
+
   const cameraEvidence: EvidenceCameraPayload[] = params.orderedJobs.map(
     ({ slot, job }, idx) => {
-      const cam = DEMO_CAMERAS.find((c) => c.id === slot.cameraId);
-      const seg = DEMO_SEGMENTS.find((s) => s.id === slot.segmentId);
+      const cam = allCameras.find((c) => c.id === slot.cameraId);
+      const seg = allSegments.find((s) => s.id === slot.segmentId);
       const res = job.results!;
       return {
         orderIndex: idx,

@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import AccessDenied from "@/components/ahead/AccessDenied";
 import AppShell from "@/components/ahead/AppShell";
 import { getDefaultRouteForRole, getServerSession } from "@/lib/ahead/auth";
-import { listCorridorSessions } from "@/lib/ahead/corridor";
 import { formatIstTimestamp } from "@/lib/ahead/format";
-import { canAccessControlRoom, canAccessZone, getScopedDataForSession } from "@/lib/ahead/scope";
+import { listCorridorsFromStore } from "@/lib/ahead/repository";
+import { canAccessControlRoom, getScopedDataForSession } from "@/lib/ahead/scope";
 
 async function RiskPageContent() {
   const session = await getServerSession();
@@ -22,12 +22,13 @@ async function RiskPageContent() {
     );
   }
 
-  const { zones } = getScopedDataForSession(session);
-  const all = await listCorridorSessions();
+  const { zones } = await getScopedDataForSession(session);
+  const allowedZoneIds = new Set(zones.map((z) => z.id));
+  const all = await listCorridorsFromStore();
   const completed = all.filter(
     (s) =>
       s.groqAssessment &&
-      (session.role === "highway_admin" || canAccessZone(session, s.zoneId))
+      (session.role === "highway_admin" || allowedZoneIds.has(s.zoneId))
   );
 
   return (

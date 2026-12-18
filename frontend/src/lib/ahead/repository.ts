@@ -1,41 +1,100 @@
-import {
-  DEMO_CAMERAS,
-  DEMO_DRIVER_WARNINGS,
-  DEMO_SEGMENTS,
-  DEMO_ZONES,
-} from "@/data/ahead-seed";
-import { readAuditEvents, appendAuditEvent } from "@/lib/ahead/audit";
-import {
-  listCorridorSessions,
-  readCorridorSession,
-  writeCorridorSession,
-} from "@/lib/ahead/corridor";
-import { isDatabaseConfigured, queryDb } from "@/lib/ahead/db";
+import crypto from "node:crypto";
+import { queryDb } from "@/lib/ahead/db";
+
+const TOPOLOGY_TTL_MS = 300_000; // 5 min for topology; writes invalidate immediately
+declare global {
+  var __aheadTopologyCache:
+    | {
+        orgHw?: { value: { organization: Organization; highway: Highway }; expiresAt: number };
+        zones?: { value: Zone[]; expiresAt: number };
+        segments?: { value: RoadSegment[]; expiresAt: number };
+        cameras?: { value: Camera[]; expiresAt: number };
+        incidents?: { value: OperationalAlert[]; expiresAt: number };
+        corridors?: { value: CorridorSession[]; expiresAt: number };
+        audit?: { value: AuditEventRecord[]; expiresAt: number };
+      }
+    | undefined;
+}
+
+function getTopoCache() {
+  if (!globalThis.__aheadTopologyCache) {
+    globalThis.__aheadTopologyCache = {};
+  }
+  return globalThis.__aheadTopologyCache;
+}
 import type {
   AuditEventRecord,
   Camera,
+  CorridorCameraInput,
   CorridorSession,
+  CustomZoneRecord,
   DataSourceLabel,
+  DevClipMetadata,
   DriverWarningSummary,
+  GroqCorridorAssessment,
+  Highway,
+  OperationalAlert,
+  Organization,
+  RecommendationDecision,
   RoadSegment,
   VideoAnalysisJob,
+  WeatherObservation,
   Zone,
 } from "@/lib/ahead/types";
-import {
-  getLatestJobForCamera,
-  readJob,
-  writeJob,
-} from "@/lib/ahead/video-storage";
 
-/**
- * Unified repository layer:
- * - Uses Amazon RDS PostgreSQL when DATABASE_URL is configured (throws meaningful errors if RDS is unreachable).
- * - Uses local persisted JSON + clearly labelled demo topology only when DATABASE_URL is not yet configured.
- */
+export async function getOrganizationAndHighway(): Promise<{
+  organization: Organization;
+  highway: Highway;
+}> {
+  const cache = getTopoCache();
+  if (cache.orgHw && cache.orgHw.expiresAt > Date.now()) {
+    return cache.orgHw.value;
+  }
+  const [orgRes, hwRes] = await Promise.all([
+    queryDb<{
+      id: string;
+      name: string;
+      code: string;
+      is_simulated: boolean;
+    }>("SELECT id, name, code, is_simulated FROM organizations ORDER BY id LIMIT 1"),
+    queryDb<{
+      id: string;
+      organization_id: string;
+      code: string;
+      name: string;
+      is_simulated: boolean;
+    }>("SELECT id, organization_id, code, name, is_simulated FROM highways ORDER BY id LIMIT 1"),
+  ]);
+
+  if (orgRes.rows.length === 0 || hwRes.rows.length === 0) {
+    throw new Error("RDS database is missing organization or highway seed records.");
+  }
+
+  const o = orgRes.rows[0];
+  const h = hwRes.rows[0];
+  const value = {
+    organization: {
+      id: o.id,
+      name: o.name,
+      code: o.code,
+      isSimulated: o.is_simulated,
+    },
+    highway: {
+      id: h.id,
+      organizationId: h.organization_id,
+      code: h.code,
+      name: h.name,
+      isSimulated: h.is_simulated,
+    },
+  };
+  cache.orgHw = { value, expiresAt: Date.now() + TOPOLOGY_TTL_MS };
+  return value;
+}
 
 export async function getAllZones(): Promise<Zone[]> {
-  if (!isDatabaseConfigured()) {
-    return DEMO_ZONES;
+  const cache = getTopoCache();
+  if (cache.zones && cache.zones.expiresAt > Date.now()) {
+    return cache.zones.value;
   }
   const res = await queryDb<{
     id: string;
@@ -47,7 +106,69 @@ export async function getAllZones(): Promise<Zone[]> {
     centroid_lng: number;
     polygon_json: [number, number][];
     is_simulated: boolean;
-  }>("SELECT id, highway_id, name, corridor_range, description, centroid_lat, centroid_lng, polygon_json, is_simulated FROM zones ORDER BY id");
+  }>(
+    "SELECT id, highway_id, name, corridor_range, description, centroid_lat, centroid_lng, polygon_json, is_simulated FROM zones ORDER BY id"
+  );
+
+  const value = res.rows.map((r) => ({
+    id: r.id,
+    highwayId: r.highway_id,
+    name: r.name,
+    corridorRange: r.corridor_range,
+    description: r.description,
+    center: [r.centroid_lat, r.centroid_lng] as [number, number],
+    polygon: r.polygon_json,
+    isSimulated: r.is_simulated,
+  }));
+  cache.zones = { value, expiresAt: Date.now() + TOPOLOGY_TTL_MS };
+  return value;
+}
+
+export async function getZoneById(zoneId: string): Promise<Zone | null> {
+  const res = await queryDb<{
+    id: string;
+    highway_id: string;
+    name: string;
+    corridor_range: string;
+    description: string;
+    centroid_lat: number;
+    centroid_lng: number;
+    polygon_json: [number, number][];
+    is_simulated: boolean;
+  }>(
+    "SELECT id, highway_id, name, corridor_range, description, centroid_lat, centroid_lng, polygon_json, is_simulated FROM zones WHERE id = $1 LIMIT 1",
+    [zoneId]
+  );
+  if (res.rows.length === 0) return null;
+  const r = res.rows[0];
+  return {
+    id: r.id,
+    highwayId: r.highway_id,
+    name: r.name,
+    corridorRange: r.corridor_range,
+    description: r.description,
+    center: [r.centroid_lat, r.centroid_lng],
+    polygon: r.polygon_json,
+    isSimulated: r.is_simulated,
+  };
+}
+
+export async function getCustomZonesFromDb(): Promise<CustomZoneRecord[]> {
+  const res = await queryDb<{
+    id: string;
+    highway_id: string;
+    name: string;
+    corridor_range: string;
+    description: string;
+    centroid_lat: number;
+    centroid_lng: number;
+    polygon_json: [number, number][];
+    is_simulated: boolean;
+    created_by: string | null;
+    created_at: Date;
+  }>(
+    "SELECT id, highway_id, name, corridor_range, description, centroid_lat, centroid_lng, polygon_json, is_simulated, created_by, created_at FROM zones WHERE is_custom = TRUE ORDER BY created_at DESC"
+  );
 
   return res.rows.map((r) => ({
     id: r.id,
@@ -57,13 +178,40 @@ export async function getAllZones(): Promise<Zone[]> {
     description: r.description,
     center: [r.centroid_lat, r.centroid_lng],
     polygon: r.polygon_json,
+    associatedCameraIds: [],
     isSimulated: r.is_simulated,
+    createdBy: r.created_by ?? "Admin",
+    createdAt: new Date(r.created_at).toISOString(),
   }));
 }
 
-export async function getSegmentsForZone(zoneId: string): Promise<RoadSegment[]> {
-  if (!isDatabaseConfigured()) {
-    return DEMO_SEGMENTS.filter((s) => s.zoneId === zoneId);
+export async function saveCustomZoneToDb(zone: CustomZoneRecord): Promise<void> {
+  await queryDb(
+    `INSERT INTO zones (
+      id, highway_id, name, corridor_range, description, centroid_lat, centroid_lng,
+      polygon_json, is_custom, is_simulated, created_by, created_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9,$10,$11)`,
+    [
+      zone.id,
+      zone.highwayId,
+      zone.name,
+      zone.corridorRange,
+      zone.description,
+      zone.center[0],
+      zone.center[1],
+      JSON.stringify(zone.polygon),
+      zone.isSimulated,
+      zone.createdBy,
+      zone.createdAt,
+    ]
+  );
+  getTopoCache().zones = undefined;
+}
+
+export async function getAllSegments(): Promise<RoadSegment[]> {
+  const cache = getTopoCache();
+  if (cache.segments && cache.segments.expiresAt > Date.now()) {
+    return cache.segments.value;
   }
   const res = await queryDb<{
     id: string;
@@ -77,11 +225,10 @@ export async function getSegmentsForZone(zoneId: string): Promise<RoadSegment[]>
     risk_level: RoadSegment["riskLevel"];
     is_simulated: boolean;
   }>(
-    "SELECT id, highway_id, zone_id, name, direction, upstream_segment_ids, downstream_segment_ids, coordinates_json, risk_level, is_simulated FROM road_segments WHERE zone_id = $1 ORDER BY id",
-    [zoneId]
+    "SELECT id, highway_id, zone_id, name, direction, upstream_segment_ids, downstream_segment_ids, coordinates_json, risk_level, is_simulated FROM road_segments ORDER BY id"
   );
 
-  return res.rows.map((r) => ({
+  const value = res.rows.map((r) => ({
     id: r.id,
     highwayId: r.highway_id,
     zoneId: r.zone_id,
@@ -93,11 +240,14 @@ export async function getSegmentsForZone(zoneId: string): Promise<RoadSegment[]>
     riskLevel: r.risk_level,
     isSimulated: r.is_simulated,
   }));
+  cache.segments = { value, expiresAt: Date.now() + TOPOLOGY_TTL_MS };
+  return value;
 }
 
-export async function getCamerasForZone(zoneId: string): Promise<Camera[]> {
-  if (!isDatabaseConfigured()) {
-    return DEMO_CAMERAS.filter((c) => c.zoneId === zoneId);
+export async function getAllCameras(): Promise<Camera[]> {
+  const cache = getTopoCache();
+  if (cache.cameras && cache.cameras.expiresAt > Date.now()) {
+    return cache.cameras.value;
   }
   const res = await queryDb<{
     id: string;
@@ -114,11 +264,10 @@ export async function getCamerasForZone(zoneId: string): Promise<Camera[]> {
     last_updated_at: Date;
     is_simulated: boolean;
   }>(
-    "SELECT id, highway_id, zone_id, segment_id, name, location_label, lat, lng, source_type, connection_status, calibrated_for_speed, last_updated_at, is_simulated FROM cameras WHERE zone_id = $1 ORDER BY id",
-    [zoneId]
+    "SELECT id, highway_id, zone_id, segment_id, name, location_label, lat, lng, source_type, connection_status, calibrated_for_speed, last_updated_at, is_simulated FROM cameras ORDER BY id"
   );
 
-  return res.rows.map((r) => ({
+  const value = res.rows.map((r) => ({
     id: r.id,
     highwayId: r.highway_id,
     zoneId: r.zone_id,
@@ -131,7 +280,55 @@ export async function getCamerasForZone(zoneId: string): Promise<Camera[]> {
     connectionStatus: r.connection_status,
     calibratedForSpeed: r.calibrated_for_speed,
     lastUpdatedAt: new Date(r.last_updated_at).toISOString(),
-    reliabilityNote: "Synced from Amazon RDS PostgreSQL.",
+    reliabilityNote: "Loaded from Amazon RDS PostgreSQL.",
+    observationSummary: {
+      vehicleDensity: "unknown" as const,
+      relativeMovement: "unknown" as const,
+      fogIndicator: "unknown" as const,
+      imageQuality: "good" as const,
+      observedAt: new Date(r.last_updated_at).toISOString(),
+    },
+    isSimulated: r.is_simulated,
+  }));
+  cache.cameras = { value, expiresAt: Date.now() + TOPOLOGY_TTL_MS };
+  return value;
+}
+
+export async function getCameraById(cameraId: string): Promise<Camera | null> {
+  const res = await queryDb<{
+    id: string;
+    highway_id: string;
+    zone_id: string;
+    segment_id: string;
+    name: string;
+    location_label: string;
+    lat: number;
+    lng: number;
+    source_type: Camera["sourceType"];
+    connection_status: Camera["connectionStatus"];
+    calibrated_for_speed: boolean;
+    last_updated_at: Date;
+    is_simulated: boolean;
+  }>(
+    "SELECT id, highway_id, zone_id, segment_id, name, location_label, lat, lng, source_type, connection_status, calibrated_for_speed, last_updated_at, is_simulated FROM cameras WHERE id = $1 LIMIT 1",
+    [cameraId]
+  );
+  if (res.rows.length === 0) return null;
+  const r = res.rows[0];
+  return {
+    id: r.id,
+    highwayId: r.highway_id,
+    zoneId: r.zone_id,
+    segmentId: r.segment_id,
+    name: r.name,
+    locationLabel: r.location_label,
+    lat: r.lat,
+    lng: r.lng,
+    sourceType: r.source_type,
+    connectionStatus: r.connection_status,
+    calibratedForSpeed: r.calibrated_for_speed,
+    lastUpdatedAt: new Date(r.last_updated_at).toISOString(),
+    reliabilityNote: "Loaded from Amazon RDS PostgreSQL.",
     observationSummary: {
       vehicleDensity: "unknown",
       relativeMovement: "unknown",
@@ -140,13 +337,165 @@ export async function getCamerasForZone(zoneId: string): Promise<Camera[]> {
       observedAt: new Date(r.last_updated_at).toISOString(),
     },
     isSimulated: r.is_simulated,
+  };
+}
+
+export async function getIncidentsFromDb(): Promise<OperationalAlert[]> {
+  const cache = getTopoCache();
+  if (cache.incidents && cache.incidents.expiresAt > Date.now()) {
+    return cache.incidents.value;
+  }
+  const res = await queryDb<{
+    id: string;
+    highway_id: string;
+    zone_id: string;
+    segment_id: string | null;
+    source_type: string;
+    severity: "high" | "medium" | "low";
+    status: OperationalAlert["status"];
+    title: string;
+    summary: string;
+    lat: number | null;
+    lng: number | null;
+    reported_at: Date;
+  }>(
+    "SELECT id, highway_id, zone_id, segment_id, source_type, severity, status, title, summary, lat, lng, reported_at FROM incidents ORDER BY reported_at DESC"
+  );
+
+  const value = res.rows.map((r) => ({
+    id: r.id,
+    highwayId: r.highway_id,
+    zoneId: r.zone_id,
+    segmentId: r.segment_id ?? "",
+    cameraIds: [],
+    title: r.title,
+    severity: r.severity,
+    status: r.status,
+    lat: r.lat ?? 27.865,
+    lng: r.lng ?? 77.645,
+    summary: r.summary,
+    reportedAt: new Date(r.reported_at).toISOString(),
+    isSimulated: r.source_type === "demo_simulated",
   }));
+  cache.incidents = { value, expiresAt: Date.now() + TOPOLOGY_TTL_MS };
+  return value;
+}
+
+export async function getLatestClipFromDb(
+  cameraId: string
+): Promise<DevClipMetadata | null> {
+  const res = await queryDb<{
+    camera_id: string;
+    file_name: string;
+    stored_file_name: string;
+    storage_backend: "s3" | "local";
+    s3_bucket: string | null;
+    s3_key: string | null;
+    container: string | null;
+    mime_type: string;
+    size_bytes: string | number;
+    uploaded_at: Date;
+  }>(
+    "SELECT camera_id, file_name, stored_file_name, storage_backend, s3_bucket, s3_key, container, mime_type, size_bytes, uploaded_at FROM camera_uploads WHERE camera_id = $1 ORDER BY uploaded_at DESC LIMIT 1",
+    [cameraId]
+  );
+  if (res.rows.length === 0) return null;
+  const r = res.rows[0];
+  return {
+    cameraId: r.camera_id,
+    fileName: r.file_name,
+    storedFileName: r.stored_file_name,
+    storageBackend: r.storage_backend,
+    s3Bucket: r.s3_bucket ?? undefined,
+    s3Key: r.s3_key ?? undefined,
+    container: r.container ?? undefined,
+    mimeType: r.mime_type,
+    sizeBytes: Number(r.size_bytes),
+    uploadedAt: new Date(r.uploaded_at).toISOString(),
+    url: `/api/ahead/cameras/${r.camera_id}/clip?stream=1&v=${new Date(
+      r.uploaded_at
+    ).getTime()}`,
+  };
+}
+
+export async function deleteClipsForCameraInDb(cameraId: string): Promise<void> {
+  await queryDb("DELETE FROM camera_uploads WHERE camera_id = $1", [cameraId]);
+  await queryDb("DELETE FROM video_analysis_jobs WHERE camera_id = $1", [cameraId]);
+}
+
+function mapJobRow(r: {
+  job_id: string;
+  camera_id: string;
+  clip_file_name: string;
+  recording_timestamp: Date | null;
+  status: VideoAnalysisJob["status"];
+  progress_pct: number;
+  created_at: Date;
+  started_at: Date | null;
+  finished_at: Date | null;
+  processing_duration_ms: number | null;
+  error_message: string | null;
+  technical_error: string | null;
+  video_metadata_json: VideoAnalysisJob["videoMetadata"] | null;
+  analysis_parameters_json: VideoAnalysisJob["analysisParameters"] | null;
+  detections_json: Record<string, number> | null;
+  speed_metrics_json: NonNullable<VideoAnalysisJob["results"]>["speedMetrics"] | null;
+  density_clustering_json: NonNullable<VideoAnalysisJob["results"]>["densityAndClustering"] | null;
+  temporal_analysis_json: NonNullable<VideoAnalysisJob["results"]>["temporalAnalysis"] | null;
+  quality_warnings_json: string[] | null;
+  evidence_frames_json: NonNullable<VideoAnalysisJob["results"]>["evidenceFrames"] | null;
+  review_status: VideoAnalysisJob["reviewStatus"] | null;
+  operator_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+}): VideoAnalysisJob {
+  const hasResults = Boolean(r.detections_json || r.speed_metrics_json || r.evidence_frames_json);
+  const totalDetections = r.detections_json
+    ? Object.values(r.detections_json).reduce((sum, n) => sum + Number(n), 0)
+    : 0;
+
+  return {
+    jobId: r.job_id,
+    cameraId: r.camera_id,
+    clipFileName: r.clip_file_name,
+    recordingTimestamp: r.recording_timestamp
+      ? new Date(r.recording_timestamp).toISOString()
+      : undefined,
+    status: r.status,
+    progressPct: r.progress_pct,
+    createdAt: new Date(r.created_at).toISOString(),
+    startedAt: r.started_at ? new Date(r.started_at).toISOString() : undefined,
+    finishedAt: r.finished_at ? new Date(r.finished_at).toISOString() : undefined,
+    processingDurationMs: r.processing_duration_ms ?? undefined,
+    error: r.error_message,
+    technicalError: r.technical_error,
+    reviewStatus: r.review_status ?? "pending_operator_review",
+    operatorNote: r.operator_note ?? undefined,
+    reviewedBy: r.reviewed_by ?? undefined,
+    reviewedAt: r.reviewed_at ? new Date(r.reviewed_at).toISOString() : undefined,
+    videoMetadata: r.video_metadata_json ?? undefined,
+    analysisParameters: r.analysis_parameters_json ?? undefined,
+    results: hasResults
+      ? {
+          totalFrameDetections: totalDetections,
+          detectionsByClass: r.detections_json ?? {},
+          approximateUniqueTracksByClass: {},
+          detectionTimeRanges: [],
+          qualityWarnings: r.quality_warnings_json ?? [],
+          visibilityAssessment: "Visibility distance in metres not assessed",
+          supportedClasses: ["person", "bicycle", "car", "motorcycle", "bus", "truck"],
+          doesNotDetect: [],
+          evidenceFrames: r.evidence_frames_json ?? [],
+          sampledFrames: [],
+          speedMetrics: r.speed_metrics_json ?? undefined,
+          densityAndClustering: r.density_clustering_json ?? undefined,
+          temporalAnalysis: r.temporal_analysis_json ?? undefined,
+        }
+      : undefined,
+  };
 }
 
 export async function persistJobToStore(job: VideoAnalysisJob): Promise<void> {
-  await writeJob(job);
-  if (!isDatabaseConfigured()) return;
-
   await queryDb(
     `INSERT INTO video_analysis_jobs (
       job_id, camera_id, clip_file_name, recording_timestamp, status, progress_pct,
@@ -160,6 +509,7 @@ export async function persistJobToStore(job: VideoAnalysisJob): Promise<void> {
     ON CONFLICT (job_id) DO UPDATE SET
       status = EXCLUDED.status,
       progress_pct = EXCLUDED.progress_pct,
+      started_at = COALESCE(EXCLUDED.started_at, video_analysis_jobs.started_at),
       finished_at = EXCLUDED.finished_at,
       processing_duration_ms = EXCLUDED.processing_duration_ms,
       error_message = EXCLUDED.error_message,
@@ -210,19 +560,110 @@ export async function persistJobToStore(job: VideoAnalysisJob): Promise<void> {
 }
 
 export async function getJobFromStore(jobId: string): Promise<VideoAnalysisJob | null> {
-  return readJob(jobId);
+  const res = await queryDb(
+    "SELECT * FROM video_analysis_jobs WHERE job_id = $1 LIMIT 1",
+    [jobId]
+  );
+  if (res.rows.length === 0) return null;
+  return mapJobRow(res.rows[0] as Parameters<typeof mapJobRow>[0]);
 }
 
 export async function getLatestCameraJobFromStore(
   cameraId: string
 ): Promise<VideoAnalysisJob | null> {
-  return getLatestJobForCamera(cameraId);
+  const res = await queryDb(
+    "SELECT * FROM video_analysis_jobs WHERE camera_id = $1 ORDER BY created_at DESC LIMIT 1",
+    [cameraId]
+  );
+  if (res.rows.length === 0) return null;
+  return mapJobRow(res.rows[0] as Parameters<typeof mapJobRow>[0]);
+}
+
+export async function saveWeatherToDb(obs: WeatherObservation): Promise<void> {
+  await queryDb(
+    `INSERT INTO weather_observations (
+      zone_id, centroid_lat, centroid_lng, status, source, observed_at, fetched_at,
+      ttl_seconds, temperature_c, humidity_pct, visibility_meters, wind_speed_ms,
+      wind_direction_deg, rainfall_mm_1h, weather_condition, weather_description,
+      fog_mist_reported, forecast_summary, error_message
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+    [
+      obs.zoneId,
+      obs.centroid[0],
+      obs.centroid[1],
+      obs.status,
+      obs.source,
+      obs.observedAt,
+      obs.fetchedAt,
+      obs.ttlSeconds,
+      obs.temperatureC,
+      obs.humidityPct,
+      obs.visibilityMeters,
+      obs.windSpeedMs,
+      obs.windDirectionDeg,
+      obs.rainfallMm1h,
+      obs.weatherCondition,
+      obs.weatherDescription,
+      obs.fogMistReported,
+      obs.forecastSummary,
+      obs.error ?? null,
+    ]
+  );
+}
+
+export async function getLatestWeatherFromDb(
+  zoneId: string
+): Promise<WeatherObservation | null> {
+  const res = await queryDb<{
+    zone_id: string;
+    centroid_lat: number;
+    centroid_lng: number;
+    status: WeatherObservation["status"];
+    source: string;
+    observed_at: Date | null;
+    fetched_at: Date;
+    ttl_seconds: number;
+    temperature_c: number | null;
+    humidity_pct: number | null;
+    visibility_meters: number | null;
+    wind_speed_ms: number | null;
+    wind_direction_deg: number | null;
+    rainfall_mm_1h: number | null;
+    weather_condition: string | null;
+    weather_description: string | null;
+    fog_mist_reported: boolean;
+    forecast_summary: string | null;
+    error_message: string | null;
+  }>(
+    "SELECT * FROM weather_observations WHERE zone_id = $1 ORDER BY fetched_at DESC LIMIT 1",
+    [zoneId]
+  );
+  if (res.rows.length === 0) return null;
+  const r = res.rows[0];
+  return {
+    zoneId: r.zone_id,
+    centroid: [r.centroid_lat, r.centroid_lng],
+    status: r.status,
+    isStale: false,
+    source: r.source,
+    observedAt: r.observed_at ? new Date(r.observed_at).toISOString() : null,
+    fetchedAt: new Date(r.fetched_at).toISOString(),
+    ttlSeconds: r.ttl_seconds,
+    temperatureC: r.temperature_c,
+    humidityPct: r.humidity_pct,
+    visibilityMeters: r.visibility_meters,
+    windSpeedMs: r.wind_speed_ms,
+    windDirectionDeg: r.wind_direction_deg,
+    rainfallMm1h: r.rainfall_mm_1h,
+    weatherCondition: r.weather_condition,
+    weatherDescription: r.weather_description,
+    fogMistReported: r.fog_mist_reported,
+    forecastSummary: r.forecast_summary,
+    error: r.error_message,
+  };
 }
 
 export async function persistCorridorToStore(session: CorridorSession): Promise<void> {
-  await writeCorridorSession(session);
-  if (!isDatabaseConfigured()) return;
-
   await queryDb(
     `INSERT INTO corridor_sessions (
       session_id, title, highway_id, zone_id, direction, status,
@@ -276,17 +717,150 @@ export async function persistCorridorToStore(session: CorridorSession): Promise<
         a.generatedAt,
       ]
     );
+
+    const allRecs = [
+      ...a.recommendedImmediateMeasures,
+      ...a.recommendedPreventiveMeasures,
+      ...a.suggestedAuthorityActions,
+    ];
+    for (const rec of allRecs) {
+      await queryDb(
+        `INSERT INTO response_recommendations (
+          id, assessment_id, priority, action, target_authority, affected_location,
+          reason, timeframe, supporting_evidence, decision, decided_by, decided_at, operator_note
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+        ON CONFLICT (id) DO UPDATE SET
+          decision = EXCLUDED.decision,
+          decided_by = EXCLUDED.decided_by,
+          decided_at = EXCLUDED.decided_at,
+          operator_note = EXCLUDED.operator_note`,
+        [
+          rec.id,
+          assessId,
+          rec.priority,
+          rec.action,
+          rec.targetAudience,
+          rec.affectedLocation ?? null,
+          rec.reason ?? null,
+          rec.timeframe ?? null,
+          rec.supportingEvidence,
+          rec.decision,
+          rec.decidedBy ?? null,
+          rec.decidedAt ?? null,
+          rec.operatorNote ?? null,
+        ]
+      );
+    }
   }
+  getTopoCache().corridors = undefined;
+}
+
+function mapCorridorRow(r: {
+  session_id: string;
+  title: string;
+  highway_id: string;
+  zone_id: string;
+  direction: string;
+  status: CorridorSession["status"];
+  camera_slots_json: CorridorCameraInput[];
+  comparisons_json: CorridorSession["upstreamToDownstreamSummary"] | null;
+  created_by: string;
+  created_at: Date;
+  error_message: string | null;
+  full_assessment_json: GroqCorridorAssessment | null;
+}): CorridorSession {
+  return {
+    sessionId: r.session_id,
+    title: r.title,
+    highwayId: r.highway_id,
+    zoneId: r.zone_id,
+    direction: r.direction,
+    status: r.status,
+    cameras: r.camera_slots_json,
+    weather: null,
+    upstreamToDownstreamSummary: r.comparisons_json ?? undefined,
+    groqAssessment: r.full_assessment_json ?? null,
+    createdBy: r.created_by,
+    createdAt: new Date(r.created_at).toISOString(),
+    error: r.error_message,
+  };
 }
 
 export async function getCorridorFromStore(
   sessionId: string
 ): Promise<CorridorSession | null> {
-  return readCorridorSession(sessionId);
+  const res = await queryDb(
+    `SELECT cs.*, ra.full_assessment_json
+     FROM corridor_sessions cs
+     LEFT JOIN risk_assessments ra ON ra.session_id = cs.session_id
+     WHERE cs.session_id = $1
+     LIMIT 1`,
+    [sessionId]
+  );
+  if (res.rows.length === 0) return null;
+  return mapCorridorRow(res.rows[0] as Parameters<typeof mapCorridorRow>[0]);
 }
 
 export async function listCorridorsFromStore(): Promise<CorridorSession[]> {
-  return listCorridorSessions();
+  const cache = getTopoCache();
+  if (cache.corridors && cache.corridors.expiresAt > Date.now()) {
+    return cache.corridors.value;
+  }
+  const res = await queryDb(
+    `SELECT cs.*, ra.full_assessment_json
+     FROM corridor_sessions cs
+     LEFT JOIN risk_assessments ra ON ra.session_id = cs.session_id
+     ORDER BY cs.created_at DESC`
+  );
+  const value = res.rows.map((r) =>
+    mapCorridorRow(r as Parameters<typeof mapCorridorRow>[0])
+  );
+  cache.corridors = { value, expiresAt: Date.now() + TOPOLOGY_TTL_MS };
+  return value;
+}
+
+export async function updateRecommendationDecisionInDb(params: {
+  sessionId: string;
+  recommendationId: string;
+  decision: RecommendationDecision;
+  actor: string;
+  operatorNote?: string;
+}): Promise<CorridorSession | null> {
+  const corridor = await getCorridorFromStore(params.sessionId);
+  if (!corridor || !corridor.groqAssessment) return null;
+  const nowIso = new Date().toISOString();
+
+  const updateList = (list: GroqCorridorAssessment["recommendedImmediateMeasures"]) =>
+    list.map((item) =>
+      item.id === params.recommendationId
+        ? {
+            ...item,
+            decision: params.decision,
+            decidedBy: params.actor,
+            decidedAt: nowIso,
+            operatorNote: params.operatorNote ?? item.operatorNote,
+          }
+        : item
+    );
+
+  const updated: CorridorSession = {
+    ...corridor,
+    groqAssessment: {
+      ...corridor.groqAssessment,
+      recommendedImmediateMeasures: updateList(
+        corridor.groqAssessment.recommendedImmediateMeasures
+      ),
+      recommendedPreventiveMeasures: updateList(
+        corridor.groqAssessment.recommendedPreventiveMeasures
+      ),
+      suggestedAuthorityActions: updateList(
+        corridor.groqAssessment.suggestedAuthorityActions
+      ),
+    },
+  };
+
+  await persistCorridorToStore(updated);
+  return updated;
 }
 
 export async function recordAuditToStore(params: {
@@ -297,35 +871,66 @@ export async function recordAuditToStore(params: {
   details: string;
   dataSource: DataSourceLabel;
 }): Promise<AuditEventRecord> {
-  const ev = await appendAuditEvent(params);
-  if (isDatabaseConfigured()) {
-    await queryDb(
-      `INSERT INTO audit_events (id, timestamp, actor, action, zone_id, session_id, data_source, details)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       ON CONFLICT (id) DO NOTHING`,
-      [
-        ev.id,
-        ev.timestamp,
-        ev.actor,
-        ev.action,
-        ev.zoneId,
-        ev.sessionId ?? null,
-        ev.dataSource,
-        ev.details,
-      ]
-    );
-  }
-  return ev;
+  const record: AuditEventRecord = {
+    id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+    timestamp: new Date().toISOString(),
+    actor: params.actor,
+    action: params.action,
+    zoneId: params.zoneId,
+    sessionId: params.sessionId,
+    details: params.details,
+    dataSource: params.dataSource,
+  };
+  await queryDb(
+    `INSERT INTO audit_events (id, timestamp, actor, action, zone_id, session_id, data_source, details)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      record.id,
+      record.timestamp,
+      record.actor,
+      record.action,
+      record.zoneId,
+      record.sessionId ?? null,
+      record.dataSource,
+      record.details,
+    ]
+  );
+  getTopoCache().audit = undefined;
+  return record;
 }
 
 export async function listAuditFromStore(): Promise<AuditEventRecord[]> {
-  return readAuditEvents();
+  const cache = getTopoCache();
+  if (cache.audit && cache.audit.expiresAt > Date.now()) {
+    return cache.audit.value;
+  }
+  const res = await queryDb<{
+    id: string;
+    timestamp: Date;
+    actor: string;
+    action: string;
+    zone_id: string;
+    session_id: string | null;
+    data_source: DataSourceLabel;
+    details: string;
+  }>(
+    "SELECT id, timestamp, actor, action, zone_id, session_id, data_source, details FROM audit_events ORDER BY timestamp DESC LIMIT 200"
+  );
+  const value = res.rows.map((r) => ({
+    id: r.id,
+    timestamp: new Date(r.timestamp).toISOString(),
+    actor: r.actor,
+    action: r.action,
+    zoneId: r.zone_id,
+    sessionId: r.session_id ?? undefined,
+    dataSource: r.data_source,
+    details: r.details,
+  }));
+  cache.audit = { value, expiresAt: Date.now() + TOPOLOGY_TTL_MS };
+  return value;
 }
 
 export async function getPublishedDriverWarnings(): Promise<DriverWarningSummary[]> {
-  if (!isDatabaseConfigured()) {
-    return DEMO_DRIVER_WARNINGS.filter((w) => w.status === "published");
-  }
   const res = await queryDb<{
     id: string;
     highway_code: string;

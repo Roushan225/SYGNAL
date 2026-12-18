@@ -437,7 +437,7 @@ export const DEMO_USERS: Array<UserAccount & { demoPassword: string }> = [
     id: "user-admin-1",
     email: "admin@ahead.demo",
     demoPassword: "ahead-demo-login",
-    name: "Control Room Lead (Demo)",
+    name: "Control Room Lead",
     role: "highway_admin",
     roleLabel: "Highway Control Room Admin",
     scope: {
@@ -451,7 +451,7 @@ export const DEMO_USERS: Array<UserAccount & { demoPassword: string }> = [
     id: "user-zone-a",
     email: "zone-a@ahead.demo",
     demoPassword: "ahead-demo-login",
-    name: "Zone A Operator (Demo)",
+    name: "Zone A Operator",
     role: "zone_operator",
     roleLabel: "Zone / Area Operator",
     scope: {
@@ -465,7 +465,7 @@ export const DEMO_USERS: Array<UserAccount & { demoPassword: string }> = [
     id: "user-zone-b",
     email: "zone-b@ahead.demo",
     demoPassword: "ahead-demo-login",
-    name: "Zone B Operator (Demo)",
+    name: "Zone B Operator",
     role: "zone_operator",
     roleLabel: "Zone / Area Operator",
     scope: {
@@ -479,7 +479,7 @@ export const DEMO_USERS: Array<UserAccount & { demoPassword: string }> = [
     id: "user-responder-1",
     email: "responder@ahead.demo",
     demoPassword: "ahead-demo-login",
-    name: "Patrol Unit P-04 (Demo)",
+    name: "Patrol Unit P-04",
     role: "field_responder",
     roleLabel: "Field Responder",
     scope: {
@@ -494,7 +494,7 @@ export const DEMO_USERS: Array<UserAccount & { demoPassword: string }> = [
     id: "user-driver-1",
     email: "driver@ahead.demo",
     demoPassword: "ahead-demo-login",
-    name: "Highway Driver (Demo)",
+    name: "Highway Driver",
     role: "driver",
     roleLabel: "Driver / Public User",
     scope: {

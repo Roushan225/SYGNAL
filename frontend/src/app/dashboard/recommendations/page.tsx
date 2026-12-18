@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import AccessDenied from "@/components/ahead/AccessDenied";
 import AppShell from "@/components/ahead/AppShell";
 import { getDefaultRouteForRole, getServerSession } from "@/lib/ahead/auth";
-import { listCorridorSessions } from "@/lib/ahead/corridor";
-import { canAccessControlRoom, canAccessZone, getScopedDataForSession } from "@/lib/ahead/scope";
+import { listCorridorsFromStore } from "@/lib/ahead/repository";
+import { canAccessControlRoom, getScopedDataForSession } from "@/lib/ahead/scope";
 
 async function RecommendationsContent() {
   const session = await getServerSession();
@@ -20,12 +20,13 @@ async function RecommendationsContent() {
       />
     );
   }
-  const { zones } = getScopedDataForSession(session);
-  const allSessions = await listCorridorSessions();
+  const { zones } = await getScopedDataForSession(session);
+  const allowedZoneIds = new Set(zones.map((z) => z.id));
+  const allSessions = await listCorridorsFromStore();
   const scopedSessions = allSessions.filter(
     (s) =>
       s.groqAssessment &&
-      (session.role === "highway_admin" || canAccessZone(session, s.zoneId))
+      (session.role === "highway_admin" || allowedZoneIds.has(s.zoneId))
   );
 
   return (

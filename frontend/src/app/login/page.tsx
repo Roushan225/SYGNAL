@@ -21,11 +21,6 @@ const DEMO_ACCOUNTS = [
     scope: "Zone B only (Cameras 4–6)",
   },
   {
-    email: "responder@ahead.demo",
-    role: "Field Responder",
-    scope: "Assigned unit tasks (Patrol P-04)",
-  },
-  {
     email: "driver@ahead.demo",
     role: "Driver / Public User",
     scope: "Public Driver PWA warnings",

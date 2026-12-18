@@ -4,6 +4,7 @@ import {
   analyzeZoneWeatherWithGroq,
   readCachedGroqWeather,
 } from "@/lib/ahead/groq-weather";
+import { recordAuditToStore } from "@/lib/ahead/repository";
 import { canAccessControlRoom, canAccessZone } from "@/lib/ahead/scope";
 import { getZoneByIdOrCustom, getZoneWeather } from "@/lib/ahead/weather";
 
@@ -20,7 +21,7 @@ export async function GET(
   }
 
   const { zoneId } = await context.params;
-  if (session.role === "zone_operator" && !canAccessZone(session, zoneId)) {
+  if (session.role === "zone_operator" && !(await canAccessZone(session, zoneId))) {
     return NextResponse.json({ error: "Zone access denied." }, { status: 403 });
   }
 
@@ -45,7 +46,7 @@ export async function POST(
   if (!zone) {
     return NextResponse.json({ error: "Zone not found." }, { status: 404 });
   }
-  if (session.role === "zone_operator" && !canAccessZone(session, zoneId)) {
+  if (session.role === "zone_operator" && !(await canAccessZone(session, zoneId))) {
     return NextResponse.json({ error: "Zone access denied." }, { status: 403 });
   }
 
@@ -63,6 +64,13 @@ export async function POST(
   try {
     const analysis = await analyzeZoneWeatherWithGroq(weather, {
       forceRefresh: Boolean(body.forceRefresh),
+    });
+    await recordAuditToStore({
+      actor: session.name,
+      action: "Weather Safety Analysis Generated (Groq)",
+      zoneId,
+      details: `Risk: ${analysis.riskLevel}, Confidence: ${analysis.confidence}, Model: ${analysis.modelUsed}`,
+      dataSource: "Actual API Data",
     });
     return NextResponse.json({ weather, analysis });
   } catch (err) {

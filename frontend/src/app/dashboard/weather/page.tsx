@@ -24,7 +24,7 @@ async function WeatherPageContent({
     );
   }
 
-  const { zones } = getScopedDataForSession(session);
+  const { zones } = await getScopedDataForSession(session);
   const sp = await searchParams;
   const initialZoneId =
     sp.zoneId && zones.some((z) => z.id === sp.zoneId)

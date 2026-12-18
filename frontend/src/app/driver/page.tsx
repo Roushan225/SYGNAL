@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { formatIstTimestamp } from "@/lib/ahead/format";
 import { getPublishedDriverWarnings } from "@/lib/ahead/repository";
 
-export default async function DriverPage() {
+async function DriverWarningsContent() {
   const publishedWarnings = await getPublishedDriverWarnings();
 
   return (
@@ -65,5 +66,19 @@ export default async function DriverPage() {
         </section>
       </main>
     </div>
+  );
+}
+
+export default function DriverPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#061120] p-8 text-sm text-slate-300">
+          Loading published advisories...
+        </div>
+      }
+    >
+      <DriverWarningsContent />
+    </Suspense>
   );
 }

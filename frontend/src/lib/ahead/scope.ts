@@ -1,21 +1,29 @@
 import {
-  DEMO_ALERTS,
-  DEMO_CAMERAS,
-  DEMO_HIGHWAY,
-  DEMO_ORGANIZATION,
-  DEMO_RESPONDER_TASKS,
-  DEMO_SEGMENTS,
-  DEMO_ZONES,
-} from "@/data/ahead-seed";
-import type { SessionPayload, UserRole } from "@/lib/ahead/types";
+  getAllCameras,
+  getAllSegments,
+  getAllZones,
+  getCameraById,
+  getIncidentsFromDb,
+  getOrganizationAndHighway,
+  getZoneById,
+} from "@/lib/ahead/repository";
+import type {
+  ResponderTaskSummary,
+  SessionPayload,
+  UserRole,
+} from "@/lib/ahead/types";
 
 export function canAccessControlRoom(role: UserRole): boolean {
   return role === "highway_admin" || role === "zone_operator";
 }
 
-export function canAccessZone(session: SessionPayload, zoneId: string): boolean {
+export async function canAccessZone(
+  session: SessionPayload,
+  zoneId: string
+): Promise<boolean> {
   if (session.role === "highway_admin") {
-    return DEMO_ZONES.some((z) => z.id === zoneId && z.highwayId === session.scope.highwayId);
+    const zone = await getZoneById(zoneId);
+    return Boolean(zone && zone.highwayId === session.scope.highwayId);
   }
   if (session.role === "zone_operator") {
     return session.scope.zoneIds.includes(zoneId);
@@ -23,8 +31,11 @@ export function canAccessZone(session: SessionPayload, zoneId: string): boolean 
   return false;
 }
 
-export function canAccessCamera(session: SessionPayload, cameraId: string): boolean {
-  const cam = DEMO_CAMERAS.find((c) => c.id === cameraId);
+export async function canAccessCamera(
+  session: SessionPayload,
+  cameraId: string
+): Promise<boolean> {
+  const cam = await getCameraById(cameraId);
   if (!cam) return false;
   return canAccessZone(session, cam.zoneId);
 }
@@ -33,11 +44,13 @@ export function canAccessResponderSurface(role: UserRole): boolean {
   return role === "field_responder" || role === "highway_admin";
 }
 
-export function getScopedDataForSession(session: SessionPayload) {
+export async function getScopedDataForSession(session: SessionPayload) {
+  const { organization, highway } = await getOrganizationAndHighway();
+
   if (!canAccessControlRoom(session.role)) {
     return {
-      organization: DEMO_ORGANIZATION,
-      highway: DEMO_HIGHWAY,
+      organization,
+      highway,
       zones: [],
       segments: [],
       cameras: [],
@@ -46,34 +59,37 @@ export function getScopedDataForSession(session: SessionPayload) {
     };
   }
 
-  const zones = DEMO_ZONES.filter((z) => canAccessZone(session, z.id));
+  const [allZones, allSegments, allCameras, allIncidents] = await Promise.all([
+    getAllZones(),
+    getAllSegments(),
+    getAllCameras(),
+    getIncidentsFromDb(),
+  ]);
+
+  const zones =
+    session.role === "highway_admin"
+      ? allZones.filter((z) => z.highwayId === session.scope.highwayId)
+      : allZones.filter((z) => session.scope.zoneIds.includes(z.id));
+
   const allowedZoneIds = new Set(zones.map((z) => z.id));
-  const segments = DEMO_SEGMENTS.filter((s) => allowedZoneIds.has(s.zoneId));
-  const cameras = DEMO_CAMERAS.filter((c) => allowedZoneIds.has(c.zoneId));
-  const alerts = DEMO_ALERTS.filter((a) => allowedZoneIds.has(a.zoneId));
-  const responderAssignments = DEMO_RESPONDER_TASKS.filter(
-    (t) => allowedZoneIds.has(t.zoneId) && t.status !== "Resolved"
-  );
+  const segments = allSegments.filter((s) => allowedZoneIds.has(s.zoneId));
+  const cameras = allCameras.filter((c) => allowedZoneIds.has(c.zoneId));
+  const alerts = allIncidents.filter((a) => allowedZoneIds.has(a.zoneId));
 
   return {
-    organization: DEMO_ORGANIZATION,
-    highway: DEMO_HIGHWAY,
+    organization,
+    highway,
     zones,
     segments,
     cameras,
     alerts,
-    responderAssignments,
+    responderAssignments: [],
   };
 }
 
-export function getScopedResponderTasks(session: SessionPayload) {
-  if (session.role === "highway_admin") {
-    return DEMO_RESPONDER_TASKS;
-  }
-  if (session.role === "field_responder") {
-    return DEMO_RESPONDER_TASKS.filter(
-      (task) => task.responderUnitId === session.scope.responderUnitId
-    );
-  }
+export function getScopedResponderTasks(
+  _session: SessionPayload
+): ResponderTaskSummary[] {
+  void _session;
   return [];
 }

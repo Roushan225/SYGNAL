@@ -326,6 +326,9 @@ export interface CorridorCameraInput {
 
 export type RecommendationDecision =
   | "pending"
+  | "in_progress"
+  | "completed"
+  | "dismissed"
   | "approved"
   | "rejected"
   | "escalated";

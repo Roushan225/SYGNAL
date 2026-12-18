@@ -5,7 +5,7 @@ import AccessDenied from "@/components/ahead/AccessDenied";
 import AppShell from "@/components/ahead/AppShell";
 import HighwayMap from "@/components/ahead/HighwayMap";
 import { getDefaultRouteForRole, getServerSession } from "@/lib/ahead/auth";
-import { listCorridorSessions } from "@/lib/ahead/corridor";
+import { listCorridorsFromStore } from "@/lib/ahead/repository";
 import { canAccessControlRoom, getScopedDataForSession } from "@/lib/ahead/scope";
 import { getZoneWeather } from "@/lib/ahead/weather";
 
@@ -29,10 +29,10 @@ async function DashboardContent() {
   }
 
   const { organization, highway, zones, segments, cameras, alerts } =
-    getScopedDataForSession(session);
+    await getScopedDataForSession(session);
 
   const [sessions, primaryWeather] = await Promise.all([
-    listCorridorSessions(),
+    listCorridorsFromStore(),
     getZoneWeather(zones[0]?.id ?? "zone-b"),
   ]);
   const completedAssessments = sessions.filter((s) => Boolean(s.groqAssessment));
@@ -93,8 +93,8 @@ async function DashboardContent() {
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-center justify-between">
               <p className="text-xs text-slate-500">Corridor Zones</p>
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                Demo Topology
+              <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#2457d6]">
+                RDS Topology
               </span>
             </div>
             <p className="mt-1 text-2xl font-semibold text-[#0b1d33]">{zones.length}</p>
@@ -103,9 +103,9 @@ async function DashboardContent() {
 
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-slate-500">Baseline Alerts</p>
+              <p className="text-xs text-slate-500">Recorded Incidents</p>
               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                Demo / Simulated
+                RDS Log
               </span>
             </div>
             <p className="mt-1 text-2xl font-semibold text-amber-700">{alerts.length}</p>

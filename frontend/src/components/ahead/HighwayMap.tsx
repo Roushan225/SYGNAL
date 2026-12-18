@@ -31,24 +31,46 @@ interface MapplsInstance {
   remove?: () => void;
 }
 
+interface MapplsOverlay {
+  addListener?: (ev: string, cb: () => void) => void;
+  on?: (ev: string, cb: () => void) => void;
+  remove?: () => void;
+  setMap?: (map: unknown) => void;
+}
+
 interface MapplsNamespace {
   Map: new (
     id: string | HTMLElement,
     opts: Record<string, unknown>
   ) => MapplsInstance;
-  Marker: new (opts: Record<string, unknown>) => {
-    addListener?: (ev: string, cb: () => void) => void;
-    on?: (ev: string, cb: () => void) => void;
-    remove?: () => void;
-  };
-  Polygon: new (opts: Record<string, unknown>) => {
-    addListener?: (ev: string, cb: () => void) => void;
-    on?: (ev: string, cb: () => void) => void;
-    remove?: () => void;
-  };
-  Polyline: new (opts: Record<string, unknown>) => {
-    remove?: () => void;
-  };
+  Marker: new (opts: Record<string, unknown>) => MapplsOverlay;
+  Polygon: new (opts: Record<string, unknown>) => MapplsOverlay;
+  Polyline: new (opts: Record<string, unknown>) => MapplsOverlay;
+  remove?: (opts: { map: MapplsInstance; layer: unknown }) => void;
+}
+
+function removeMapOverlay(
+  mappls: MapplsNamespace | undefined,
+  map: MapplsInstance | null,
+  overlay: MapplsOverlay
+) {
+  try {
+    overlay.setMap?.(null);
+  } catch {
+    // ignore
+  }
+  try {
+    overlay.remove?.();
+  } catch {
+    // ignore
+  }
+  if (mappls?.remove && map) {
+    try {
+      mappls.remove({ map, layer: overlay });
+    } catch {
+      // ignore
+    }
+  }
 }
 
 let mapplsLoaderPromise: Promise<MapplsNamespace> | null = null;
@@ -66,21 +88,38 @@ export function loadMapplsSdk(accessToken: string): Promise<MapplsNamespace> {
   }
 
   mapplsLoaderPromise = new Promise<MapplsNamespace>((resolve, reject) => {
+    const pollForMappls = () => {
+      let attempts = 0;
+      const tick = () => {
+        if (win.mappls?.Map) {
+          resolve(win.mappls);
+          return;
+        }
+        attempts += 1;
+        if (attempts >= 200) {
+          mapplsLoaderPromise = null;
+          reject(new Error("Mappls SDK timed out waiting for mappls.Map."));
+          return;
+        }
+        setTimeout(tick, 50);
+      };
+      tick();
+    };
+
+    const existing = document.querySelector(
+      'script[src*="sdk.mappls.com/map/sdk/web"]'
+    ) as HTMLScriptElement | null;
+    if (existing) {
+      pollForMappls();
+      return;
+    }
+
     const script = document.createElement("script");
     script.src = `https://sdk.mappls.com/map/sdk/web?v=3.0&access_token=${encodeURIComponent(
       accessToken
     )}`;
     script.async = true;
-    script.onload = () => {
-      const check = () => {
-        if (win.mappls?.Map) {
-          resolve(win.mappls);
-        } else {
-          reject(new Error("Mappls SDK loaded but mappls.Map is unavailable."));
-        }
-      };
-      setTimeout(check, 50);
-    };
+    script.onload = pollForMappls;
     script.onerror = () => {
       mapplsLoaderPromise = null;
       reject(new Error("Failed to load Mappls Web Maps JS SDK."));
@@ -136,6 +175,8 @@ function segmentColor(riskLevel: RoadSegment["riskLevel"]): string {
   }
 }
 
+let mapMountCounter = 0;
+
 export default function HighwayMap({
   zones,
   segments,
@@ -147,11 +188,13 @@ export default function HighwayMap({
   drawnPoints = [],
   onAddDrawPoint,
 }: HighwayMapProps) {
-  const reactId = useId().replace(/:/g, "");
-  const mapDomId = `mappls-highway-map-${reactId}`;
+  const _reactId = useId();
+  void _reactId;
+  const [mapDomId] = useState(() => `ahead-mappls-${++mapMountCounter}`);
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<MapplsInstance | null>(null);
   const mapLoadedRef = useRef(false);
-  const overlaysRef = useRef<Array<{ remove?: () => void }>>([]);
+  const overlaysRef = useRef<MapplsOverlay[]>([]);
 
   const [selected, setSelected] = useState<SelectedItem>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -219,33 +262,54 @@ export default function HighwayMap({
     loadMapplsSdk(token)
       .then((mappls) => {
         if (cancelled) return;
-        const containerEl = document.getElementById(mapDomId);
-        if (!containerEl) return;
-        // Clear any leftover DOM from StrictMode double-mount before initializing
-        containerEl.innerHTML = "";
+        const initMap = (attempt: number) => {
+          if (cancelled) return;
+          const containerEl = mapContainerRef.current ?? document.getElementById(mapDomId);
+          if (!containerEl) return;
+          containerEl.innerHTML = "";
 
-        const map = new mappls.Map(mapDomId, {
-          center: [center[0], center[1]],
-          zoom: zones.length === 1 ? 12 : 11,
-          search: false,
-          geolocation: false,
-          traffic: false,
-        });
-        mapInstanceRef.current = map;
+          try {
+            const map = new mappls.Map(mapDomId, {
+              center: [center[0], center[1]],
+              zoom: zones.length === 1 ? 12 : 11,
+              search: false,
+              geolocation: false,
+              traffic: false,
+            });
+            mapInstanceRef.current = map;
 
-        const onLoaded = () => {
-          if (!cancelled) {
-            mapLoadedRef.current = true;
-            setMapReady(true);
+            const onLoaded = () => {
+              if (!cancelled) {
+                mapLoadedRef.current = true;
+                setMapReady(true);
+              }
+            };
+            if (map.on) {
+              map.on("load", onLoaded);
+            } else if (map.addListener) {
+              map.addListener("load", onLoaded);
+            } else {
+              setTimeout(onLoaded, 350);
+            }
+            setTimeout(() => {
+              if (!cancelled && !mapLoadedRef.current && mapInstanceRef.current) {
+                mapLoadedRef.current = true;
+                setMapReady(true);
+              }
+            }, 1200);
+          } catch (err) {
+            if (attempt < 2 && !cancelled) {
+              setTimeout(() => initMap(attempt + 1), 250);
+              return;
+            }
+            if (!cancelled) {
+              setMapError(
+                err instanceof Error ? err.message : "Mappls map creation failed."
+              );
+            }
           }
         };
-        if (map.on) {
-          map.on("load", onLoaded);
-        } else if (map.addListener) {
-          map.addListener("load", onLoaded);
-        } else {
-          setTimeout(onLoaded, 400);
-        }
+        requestAnimationFrame(() => initMap(1));
       })
       .catch((err) => {
         if (!cancelled) {
@@ -257,20 +321,14 @@ export default function HighwayMap({
 
     return () => {
       cancelled = true;
+      const win = window as unknown as { mappls?: MapplsNamespace };
       for (const o of overlaysRef.current) {
-        try {
-          o.remove?.();
-        } catch {
-          // Ignore overlay teardown errors on unmount
-        }
+        removeMapOverlay(win.mappls, mapInstanceRef.current, o);
       }
       overlaysRef.current = [];
-      if (mapLoadedRef.current && mapInstanceRef.current) {
-        try {
-          mapInstanceRef.current.remove?.();
-        } catch {
-          // Guard against Mappls internal undefined.destroy() on rapid unmount
-        }
+      const containerEl = mapContainerRef.current ?? document.getElementById(mapDomId);
+      if (containerEl) {
+        containerEl.innerHTML = "";
       }
       mapInstanceRef.current = null;
       mapLoadedRef.current = false;
@@ -306,15 +364,11 @@ export default function HighwayMap({
     const mappls = win.mappls;
 
     for (const o of overlaysRef.current) {
-      try {
-        o.remove?.();
-      } catch {
-        // Ignore stale overlay removal
-      }
+      removeMapOverlay(mappls, map, o);
     }
     overlaysRef.current = [];
 
-    // 1. Zone boundaries (subtle transparent fill so Indian road details & labels stay clear)
+    // 1. Zone boundaries (outline-only for unselected zones so filter toggles never darken map)
     if (layers.zones) {
       for (const zone of zones) {
         if (zone.polygon && zone.polygon.length >= 3) {
@@ -323,10 +377,10 @@ export default function HighwayMap({
             map,
             paths: zone.polygon.map(([lat, lng]) => ({ lat, lng })),
             strokeColor: isSel ? "#2457d6" : "#475569",
-            strokeOpacity: isSel ? 0.95 : 0.5,
-            strokeWeight: isSel ? 2.5 : 1.25,
+            strokeOpacity: isSel ? 0.95 : 0.55,
+            strokeWeight: isSel ? 2.5 : 1.5,
             fillColor: "#2457d6",
-            fillOpacity: isSel ? 0.03 : 0.01,
+            fillOpacity: isSel ? 0.04 : 0,
           });
           if (onSelectZone) {
             if (poly.on) poly.on("click", () => onSelectZone(zone.id));
@@ -351,7 +405,7 @@ export default function HighwayMap({
       }
     }
 
-    // 3. Camera markers (blue camera icon with status ring)
+    // 3. Camera markers (zone-wise color & label demarcation + health dot)
     if (layers.cameras) {
       for (const cam of cameras) {
         const freshness = getFreshnessFromStatus(cam.connectionStatus);
@@ -366,10 +420,29 @@ export default function HighwayMap({
             ? "#f97316"
             : "#dc2626";
 
+        const zoneColor =
+          cam.zoneId === "zone-a"
+            ? "#2457d6"
+            : cam.zoneId === "zone-b"
+            ? "#0d9488"
+            : cam.zoneId === "zone-c"
+            ? "#7c3aed"
+            : "#334155";
+        const zonePrefix =
+          cam.zoneId === "zone-a"
+            ? "A"
+            : cam.zoneId === "zone-b"
+            ? "B"
+            : cam.zoneId === "zone-c"
+            ? "C"
+            : "Z";
+        const camNum = cam.id.replace("cam-", "");
+        const kmTag = cam.locationLabel.split("·")[0]?.trim() || cam.id.toUpperCase();
+
         const marker = new mappls.Marker({
           map,
           position: { lat: cam.lat, lng: cam.lng },
-          html: `<div title="${cam.name} (${freshness})" style="position:relative;width:24px;height:24px;border-radius:9999px;background:#2457d6;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;">C<span style="position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:9999px;background:${statusDot};border:1.5px solid #fff;"></span></div>`,
+          html: `<div title="${cam.name} · ${cam.zoneId.toUpperCase()} (${freshness})" style="position:relative;display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><div style="position:relative;width:26px;height:26px;border-radius:9999px;background:${zoneColor};border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;">${zonePrefix}${camNum}<span style="position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:9999px;background:${statusDot};border:1.5px solid #fff;"></span></div><span style="background:rgba(255,255,255,0.92);color:#0b1d33;border:1px solid #cbd5e1;border-radius:4px;padding:1px 4px;font-size:9px;font-weight:700;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.15);">${kmTag}</span></div>`,
         });
         const onClick = () => setSelected({ type: "camera", item: cam });
         if (marker.addListener) marker.addListener("click", onClick);
@@ -405,31 +478,7 @@ export default function HighwayMap({
       }
     }
 
-    // 5. Simulated responder markers
-    if (layers.responders) {
-      for (const resp of SIMULATED_RESPONDERS) {
-        const marker = new mappls.Marker({
-          map,
-          position: { lat: resp.lat, lng: resp.lng },
-          html: `<div title="${resp.name}" style="width:18px;height:18px;border-radius:4px;background:#1d4ed8;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;">P</div>`,
-        });
-        overlaysRef.current.push(marker);
-      }
-    }
-
-    // 6. Responder route polyline
-    if (layers.responderRoute && responderRoute && responderRoute.coordinates.length >= 2) {
-      const routeLine = new mappls.Polyline({
-        map,
-        paths: responderRoute.coordinates.map(([lat, lng]) => ({ lat, lng })),
-        strokeColor: "#16a34a",
-        strokeOpacity: 0.9,
-        strokeWeight: 4,
-      });
-      overlaysRef.current.push(routeLine);
-    }
-
-    // 7. Drawn custom polygon preview
+    // 5. Drawn custom polygon preview
     if (drawnPoints.length >= 3) {
       const draftPoly = new mappls.Polygon({
         map,
@@ -461,6 +510,7 @@ export default function HighwayMap({
     cameras,
     alerts,
     layers,
+    weather,
     responderRoute,
     searchPin,
     activeZoneId,
@@ -567,9 +617,7 @@ export default function HighwayMap({
               ["segments", "Road Segments"],
               ["cameras", "Cameras"],
               ["incidents", "Incidents"],
-              ["responders", "Responders"],
               ["weatherOverlay", "Weather Overlay"],
-              ["responderRoute", "Responder Route"],
             ] as Array<[keyof MapLayerVisibility, string]>
           ).map(([key, label]) => (
             <button
@@ -609,7 +657,7 @@ export default function HighwayMap({
             </div>
           ) : null}
 
-          <div id={mapDomId} className="h-full w-full" />
+          <div id={mapDomId} ref={mapContainerRef} className="h-full w-full" />
 
           {legendOpen && (
             <div className="absolute top-3 right-3 z-[400] rounded-lg border border-slate-200 bg-white/95 p-3 text-[11px] shadow-sm space-y-1.5 max-w-[200px]">
@@ -634,9 +682,21 @@ export default function HighwayMap({
               </div>
               <div className="flex items-center gap-2">
                 <span className="h-4 w-4 rounded-full bg-[#2457d6] text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
+                  A
+                </span>
+                <span>Zone A cameras (A1–A3)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-4 w-4 rounded-full bg-[#0d9488] text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
+                  B
+                </span>
+                <span>Zone B cameras (B4–B6)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-4 w-4 rounded-full bg-[#7c3aed] text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
                   C
                 </span>
-                <span>Camera location</span>
+                <span>Zone C cameras (C7–C9)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="h-4 w-4 rounded bg-sky-500 text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">

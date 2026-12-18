@@ -24,7 +24,7 @@ export async function GET(
   // Seed zones enforce zone-operator scope; custom highway-admin zones are admin-only
   if (
     session.role === "zone_operator" &&
-    !canAccessZone(session, zoneId)
+    !(await canAccessZone(session, zoneId))
   ) {
     return NextResponse.json({ error: "Zone access denied." }, { status: 403 });
   }

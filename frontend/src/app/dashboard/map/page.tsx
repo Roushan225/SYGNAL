@@ -23,7 +23,7 @@ async function MapPageContent({
       />
     );
   }
-  const { zones, segments, cameras, alerts } = getScopedDataForSession(session);
+  const { zones, segments, cameras, alerts } = await getScopedDataForSession(session);
   const sp = await searchParams;
 
   return (

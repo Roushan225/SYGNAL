@@ -27,7 +27,7 @@ async function CorridorPageContent({
     );
   }
 
-  const { zones, cameras } = getScopedDataForSession(session);
+  const { zones, cameras } = await getScopedDataForSession(session);
   const sp = await searchParams;
   const initialZoneId =
     sp.zoneId && zones.some((z) => z.id === sp.zoneId)

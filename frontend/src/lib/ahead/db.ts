@@ -4,12 +4,17 @@ declare global {
   var __aheadPgPool: Pool | undefined;
 }
 
+function getCleanDatabaseUrl(): string {
+  const raw = process.env.DATABASE_URL?.trim() ?? "";
+  return raw.replace(/^["']|["']$/g, "");
+}
+
 export function isDatabaseConfigured(): boolean {
-  return Boolean(process.env.DATABASE_URL?.trim());
+  return Boolean(getCleanDatabaseUrl());
 }
 
 export function getDbPool(): Pool {
-  const connectionString = process.env.DATABASE_URL?.trim();
+  const connectionString = getCleanDatabaseUrl();
   if (!connectionString) {
     throw new Error(
       "DATABASE_URL is not configured. Add your Amazon RDS PostgreSQL connection string in frontend/.env.local."
@@ -19,11 +24,12 @@ export function getDbPool(): Pool {
     globalThis.__aheadPgPool = new Pool({
       connectionString,
       max: 10,
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
+      idleTimeoutMillis: 60_000,
+      connectionTimeoutMillis: 20_000,
       ssl:
         process.env.NODE_ENV === "production" ||
-        connectionString.includes("rds.amazonaws.com")
+        connectionString.includes("rds.amazonaws.com") ||
+        connectionString.includes("sslmode=require")
           ? { rejectUnauthorized: false }
           : undefined,
     });

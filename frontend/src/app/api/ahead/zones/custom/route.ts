@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { DEMO_HIGHWAY } from "@/data/ahead-seed";
 import { getServerSession } from "@/lib/ahead/auth";
+import { getOrganizationAndHighway, recordAuditToStore } from "@/lib/ahead/repository";
 import type { CustomZoneRecord } from "@/lib/ahead/types";
 import {
   calculatePolygonCentroid,
@@ -62,11 +62,14 @@ export async function POST(request: Request) {
   }
 
   const centroid = calculatePolygonCentroid(body.polygon);
-  const associatedCameraIds = findCamerasInPolygon(body.polygon);
+  const [associatedCameraIds, { highway }] = await Promise.all([
+    findCamerasInPolygon(body.polygon),
+    getOrganizationAndHighway(),
+  ]);
 
   const record: CustomZoneRecord = {
     id: `zone-custom-${crypto.randomUUID().slice(0, 6)}`,
-    highwayId: DEMO_HIGHWAY.id,
+    highwayId: highway.id,
     name: body.name.trim().slice(0, 80),
     corridorRange: "Custom Map Polygon",
     description:
@@ -81,5 +84,12 @@ export async function POST(request: Request) {
   };
 
   await saveCustomZone(record);
+  await recordAuditToStore({
+    actor: session.name,
+    action: "Custom Highway Zone Created",
+    zoneId: record.id,
+    details: `Zone "${record.name}" mapped with ${record.associatedCameraIds.length} associated camera(s).`,
+    dataSource: "Operator-Reported",
+  });
   return NextResponse.json({ zone: record }, { status: 201 });
 }

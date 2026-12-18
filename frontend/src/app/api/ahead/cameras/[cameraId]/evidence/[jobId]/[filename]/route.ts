@@ -17,7 +17,7 @@ export async function GET(
   }
 
   const { cameraId, jobId, filename } = await context.params;
-  if (!canAccessCamera(session, cameraId)) {
+  if (!(await canAccessCamera(session, cameraId))) {
     return NextResponse.json({ error: "Access denied for this camera." }, { status: 403 });
   }
 

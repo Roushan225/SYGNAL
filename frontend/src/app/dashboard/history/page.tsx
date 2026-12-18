@@ -3,11 +3,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import AccessDenied from "@/components/ahead/AccessDenied";
 import AppShell from "@/components/ahead/AppShell";
-import { readAuditEvents } from "@/lib/ahead/audit";
 import { getDefaultRouteForRole, getServerSession } from "@/lib/ahead/auth";
-import { listCorridorSessions } from "@/lib/ahead/corridor";
 import { formatIstTimestamp } from "@/lib/ahead/format";
-import { canAccessControlRoom, canAccessZone, getScopedDataForSession } from "@/lib/ahead/scope";
+import { listAuditFromStore, listCorridorsFromStore } from "@/lib/ahead/repository";
+import { canAccessControlRoom, getScopedDataForSession } from "@/lib/ahead/scope";
 
 async function HistoryContent() {
   const session = await getServerSession();
@@ -22,17 +21,19 @@ async function HistoryContent() {
       />
     );
   }
-  const { zones } = getScopedDataForSession(session);
+  const { zones, highway } = await getScopedDataForSession(session);
+  const zoneNameById = new Map(zones.map((z) => [z.id, z.name]));
+  const allowedZoneIds = new Set(zones.map((z) => z.id));
   const [allSessions, allAudit] = await Promise.all([
-    listCorridorSessions(),
-    readAuditEvents(),
+    listCorridorsFromStore(),
+    listAuditFromStore(),
   ]);
 
   const scopedSessions = allSessions.filter(
-    (s) => session.role === "highway_admin" || canAccessZone(session, s.zoneId)
+    (s) => session.role === "highway_admin" || allowedZoneIds.has(s.zoneId)
   );
   const scopedAudit = allAudit.filter(
-    (e) => session.role === "highway_admin" || canAccessZone(session, e.zoneId)
+    (e) => session.role === "highway_admin" || allowedZoneIds.has(e.zoneId)
   );
 
   return (
@@ -71,7 +72,9 @@ async function HistoryContent() {
                           {s.title}
                         </Link>
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{s.zoneId}</td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {zoneNameById.get(s.zoneId) ?? s.zoneId} · {highway.code}
+                      </td>
                       <td className="px-4 py-3 font-mono text-slate-600">
                         {s.cameras.map((c) => c.cameraId).join(" → ")}
                       </td>
@@ -103,6 +106,7 @@ async function HistoryContent() {
                 <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Time (IST)</th>
+                    <th className="px-4 py-3">Zone / Highway</th>
                     <th className="px-4 py-3">Actor</th>
                     <th className="px-4 py-3">Action</th>
                     <th className="px-4 py-3">Source</th>
@@ -114,6 +118,9 @@ async function HistoryContent() {
                     <tr key={ev.id}>
                       <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
                         {formatIstTimestamp(ev.timestamp)}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                        {zoneNameById.get(ev.zoneId) ?? ev.zoneId} · {highway.code}
                       </td>
                       <td className="px-4 py-3 font-medium text-[#0b1d33]">{ev.actor}</td>
                       <td className="px-4 py-3 text-[#0b1d33]">{ev.action}</td>

@@ -5,6 +5,12 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/ahead/auth";
 import { isDatabaseConfigured, queryDb } from "@/lib/ahead/db";
 import {
+  deleteClipsForCameraInDb,
+  getCameraById,
+  getLatestClipFromDb,
+  recordAuditToStore,
+} from "@/lib/ahead/repository";
+import {
   deleteClipFromS3,
   getClipFromS3,
   isS3Configured,
@@ -34,11 +40,13 @@ export async function GET(
   }
 
   const { cameraId } = await context.params;
-  if (!canAccessCamera(session, cameraId)) {
+  if (!(await canAccessCamera(session, cameraId))) {
     return NextResponse.json({ error: "Access denied for this camera." }, { status: 403 });
   }
 
-  const meta = await readClipMetadata(cameraId);
+  const meta = isDatabaseConfigured()
+    ? await getLatestClipFromDb(cameraId)
+    : await readClipMetadata(cameraId);
   if (!meta) {
     return NextResponse.json({ clip: null });
   }
@@ -85,7 +93,7 @@ export async function POST(
   }
 
   const { cameraId } = await context.params;
-  if (!canAccessCamera(session, cameraId)) {
+  if (!(await canAccessCamera(session, cameraId))) {
     return NextResponse.json({ error: "Access denied for this camera." }, { status: 403 });
   }
 
@@ -150,16 +158,25 @@ export async function POST(
   let storageBackend: "s3" | "local" = "local";
   let s3Bucket: string | undefined;
   let s3Key: string | undefined;
+  let s3Warning: string | undefined;
 
   if (isS3Configured()) {
-    const uploaded = await uploadClipToS3({
-      key: `ahead/clips/${id}/${storedFileName}`,
-      body: buffer,
-      contentType: mimeType,
-    });
-    storageBackend = "s3";
-    s3Bucket = uploaded.bucket;
-    s3Key = uploaded.key;
+    try {
+      const uploaded = await uploadClipToS3({
+        key: `ahead/clips/${id}/${storedFileName}`,
+        body: buffer,
+        contentType: mimeType,
+      });
+      storageBackend = "s3";
+      s3Bucket = uploaded.bucket;
+      s3Key = uploaded.key;
+    } catch (s3Err) {
+      s3Warning =
+        s3Err instanceof Error
+          ? `S3 upload skipped (${s3Err.message}); using local clip storage + RDS metadata.`
+          : "S3 upload failed; using local clip storage + RDS metadata.";
+      console.warn(`[ahead/clip] ${s3Warning}`);
+    }
   }
 
   const meta: DevClipMetadata = {
@@ -203,7 +220,16 @@ export async function POST(
     );
   }
 
-  return NextResponse.json({ clip: meta });
+  const cam = await getCameraById(id);
+  await recordAuditToStore({
+    actor: session.name,
+    action: "Camera Clip Uploaded",
+    zoneId: cam?.zoneId ?? "zone-a",
+    details: `${id.toUpperCase()}: uploaded ${safeDisplayName} (${storageBackend} storage).`,
+    dataSource: "Uploaded Video Analysis",
+  });
+
+  return NextResponse.json({ clip: meta, s3Warning: s3Warning ?? null });
 }
 
 export async function DELETE(
@@ -216,12 +242,12 @@ export async function DELETE(
   }
 
   const { cameraId } = await context.params;
-  if (!canAccessCamera(session, cameraId)) {
+  if (!(await canAccessCamera(session, cameraId))) {
     return NextResponse.json({ error: "Access denied for this camera." }, { status: 403 });
   }
 
   const id = safeId(cameraId);
-  const meta = await readClipMetadata(id);
+  const meta = (await getLatestClipFromDb(id)) ?? (await readClipMetadata(id));
   if (meta) {
     await fs.rm(getClipFilePath(meta), { force: true });
     await fs.rm(path.join(CLIPS_DIR, `${id}.json`), { force: true });
@@ -230,5 +256,14 @@ export async function DELETE(
       await deleteClipFromS3(meta.s3Key).catch(() => {});
     }
   }
+  await deleteClipsForCameraInDb(id);
+  const cam = await getCameraById(id);
+  await recordAuditToStore({
+    actor: session.name,
+    action: "Camera Clip Removed",
+    zoneId: cam?.zoneId ?? "zone-a",
+    details: `${id.toUpperCase()}: uploaded clip cleared by operator.`,
+    dataSource: "Operator-Reported",
+  });
   return NextResponse.json({ ok: true });
 }

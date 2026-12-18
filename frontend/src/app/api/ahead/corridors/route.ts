@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { DEMO_CAMERAS, DEMO_HIGHWAY } from "@/data/ahead-seed";
 import { getServerSession } from "@/lib/ahead/auth";
 import { canAccessCamera, canAccessControlRoom, canAccessZone } from "@/lib/ahead/scope";
 import {
+  getAllCameras,
+  getOrganizationAndHighway,
   listCorridorsFromStore,
   persistCorridorToStore,
+  recordAuditToStore,
 } from "@/lib/ahead/repository";
 import { validateThreeCameraOrder } from "@/lib/ahead/corridor";
 import type { CorridorCameraInput, CorridorSession } from "@/lib/ahead/types";
@@ -23,10 +25,13 @@ export async function GET() {
     );
   }
   const all = await listCorridorsFromStore();
-  const sessions =
-    session.role === "highway_admin"
-      ? all
-      : all.filter((s) => canAccessZone(session, s.zoneId));
+  let sessions = all;
+  if (session.role !== "highway_admin") {
+    const allowed = await Promise.all(
+      all.map((s) => canAccessZone(session, s.zoneId))
+    );
+    sessions = all.filter((_, i) => allowed[i]);
+  }
   return NextResponse.json({ sessions });
 }
 
@@ -50,7 +55,7 @@ export async function POST(request: Request) {
   };
 
   const zoneId = body.zoneId?.trim() || "zone-b";
-  if (session.role === "zone_operator" && !canAccessZone(session, zoneId)) {
+  if (session.role === "zone_operator" && !(await canAccessZone(session, zoneId))) {
     return NextResponse.json(
       { error: "Access denied for this zone." },
       { status: 403 }
@@ -62,17 +67,22 @@ export async function POST(request: Request) {
   }
 
   const rawCameraIds = Array.isArray(body.cameraIds) ? body.cameraIds : [];
-  if (
-    session.role === "zone_operator" &&
-    rawCameraIds.some((cid) => !canAccessCamera(session, cid))
-  ) {
-    return NextResponse.json(
-      { error: "Zone operators can only include cameras within their assigned zone." },
-      { status: 403 }
-    );
+  if (session.role === "zone_operator") {
+    for (const cid of rawCameraIds) {
+      if (!(await canAccessCamera(session, cid))) {
+        return NextResponse.json(
+          { error: "Zone operators can only include cameras within their assigned zone." },
+          { status: 403 }
+        );
+      }
+    }
   }
+  const [allCameras, { highway }] = await Promise.all([
+    getAllCameras(),
+    getOrganizationAndHighway(),
+  ]);
   const cameras: CorridorCameraInput[] = rawCameraIds.map((camId, idx) => {
-    const cam = DEMO_CAMERAS.find((c) => c.id === camId);
+    const cam = allCameras.find((c) => c.id === camId);
     return {
       cameraId: camId,
       orderIndex: idx,
@@ -85,7 +95,7 @@ export async function POST(request: Request) {
     };
   });
 
-  const validation = validateThreeCameraOrder(cameras);
+  const validation = await validateThreeCameraOrder(cameras);
   if (!validation.valid) {
     return NextResponse.json(
       { error: validation.errors.join(" ") },
@@ -100,7 +110,7 @@ export async function POST(request: Request) {
     title:
       body.title?.trim().slice(0, 100) ||
       `${zone.name} · 3-Camera Corridor Analysis`,
-    highwayId: DEMO_HIGHWAY.id,
+    highwayId: highway.id,
     direction: "Southbound",
     zoneId,
     createdBy: session.name,
@@ -111,5 +121,13 @@ export async function POST(request: Request) {
   };
 
   await persistCorridorToStore(corridorSession);
+  await recordAuditToStore({
+    actor: session.name,
+    action: "Corridor Session Created",
+    zoneId,
+    sessionId: corridorSession.sessionId,
+    details: `3-camera corridor (${cameras.map((c) => c.cameraId).join(" → ")}) initialized.`,
+    dataSource: "Operator-Reported",
+  });
   return NextResponse.json({ session: corridorSession }, { status: 201 });
 }

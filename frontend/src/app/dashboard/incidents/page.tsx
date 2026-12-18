@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import AccessDenied from "@/components/ahead/AccessDenied";
 import AppShell from "@/components/ahead/AppShell";
 import { getDefaultRouteForRole, getServerSession } from "@/lib/ahead/auth";
-import { listCorridorSessions } from "@/lib/ahead/corridor";
 import { formatIstTimestamp } from "@/lib/ahead/format";
-import { canAccessControlRoom, canAccessZone, getScopedDataForSession } from "@/lib/ahead/scope";
+import { listCorridorsFromStore } from "@/lib/ahead/repository";
+import { canAccessControlRoom, getScopedDataForSession } from "@/lib/ahead/scope";
 
 async function IncidentsContent() {
   const session = await getServerSession();
@@ -21,13 +21,14 @@ async function IncidentsContent() {
       />
     );
   }
-  const { zones, alerts } = getScopedDataForSession(session);
-  const allSessions = await listCorridorSessions();
+  const { zones, alerts } = await getScopedDataForSession(session);
+  const allowedZoneIds = new Set(zones.map((z) => z.id));
+  const allSessions = await listCorridorsFromStore();
   const realHazards = allSessions
     .filter(
       (s) =>
         s.groqAssessment &&
-        (session.role === "highway_admin" || canAccessZone(session, s.zoneId))
+        (session.role === "highway_admin" || allowedZoneIds.has(s.zoneId))
     )
     .flatMap((s) =>
       (s.groqAssessment?.potentialDevelopingHazards ?? []).map((h, i) => ({
@@ -84,35 +85,37 @@ async function IncidentsContent() {
           )}
         </section>
 
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[#0b1d33]">
-              Corridor Baseline Scenarios
-            </h2>
-            <span className="rounded bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-              Demo / Simulated
-            </span>
-          </div>
-          <div className="space-y-2.5">
-            {alerts.map((alert) => (
-              <div
-                key={alert.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-[#0b1d33]">{alert.title}</p>
-                  <p className="text-xs text-slate-600">{alert.summary}</p>
-                </div>
-                <Link
-                  href={`/dashboard/corridor?zoneId=${alert.zoneId}`}
-                  className="text-xs font-medium text-[#2457d6] hover:underline"
+        {alerts.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[#0b1d33]">
+                Recorded Highway Incidents
+              </h2>
+              <span className="rounded bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                RDS Incident Log
+              </span>
+            </div>
+            <div className="space-y-2.5">
+              {alerts.map((alert) => (
+                <div
+                  key={alert.id}
+                  className="rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3"
                 >
-                  Open Corridor →
-                </Link>
-              </div>
-            ))}
-          </div>
-        </section>
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-[#0b1d33]">{alert.title}</p>
+                    <p className="text-xs text-slate-600">{alert.summary}</p>
+                  </div>
+                  <Link
+                    href={`/dashboard/corridor?zoneId=${alert.zoneId}`}
+                    className="text-xs font-medium text-[#2457d6] hover:underline"
+                  >
+                    Open Corridor →
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </AppShell>
   );

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import AccessDenied from "@/components/ahead/AccessDenied";
 import AppShell from "@/components/ahead/AppShell";
 import HighwayMap from "@/components/ahead/HighwayMap";
+import LiveDemoControlRoom from "@/components/ahead/LiveDemoControlRoom";
 import { getDefaultRouteForRole, getServerSession } from "@/lib/ahead/auth";
 import { listCorridorsFromStore } from "@/lib/ahead/repository";
 import { canAccessControlRoom, getScopedDataForSession } from "@/lib/ahead/scope";
@@ -114,6 +115,8 @@ async function DashboardContent() {
             </Link>
           </div>
         </section>
+
+        <LiveDemoControlRoom />
 
         <HighwayMap
           zones={zones}

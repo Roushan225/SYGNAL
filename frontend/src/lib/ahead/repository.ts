@@ -1,18 +1,27 @@
 import crypto from "node:crypto";
-import { queryDb } from "@/lib/ahead/db";
+import { isDatabaseConfigured, queryDb } from "@/lib/ahead/db";
+import {
+  DEMO_CAMERAS,
+  DEMO_HIGHWAY,
+  DEMO_ORGANIZATION,
+  DEMO_SEGMENTS,
+  DEMO_ZONES,
+} from "@/data/ahead-seed";
+import { listHazards, listTraceForRun, listWarnings } from "@/lib/ahead/operations-store";
+import { withOppositeCarriagewaySegments, withOppositeDemoCameras } from "@/lib/ahead/topology";
 
 const TOPOLOGY_TTL_MS = 300_000; // 5 min for topology; writes invalidate immediately
 declare global {
   var __aheadTopologyCache:
     | {
-        orgHw?: { value: { organization: Organization; highway: Highway }; expiresAt: number };
-        zones?: { value: Zone[]; expiresAt: number };
-        segments?: { value: RoadSegment[]; expiresAt: number };
-        cameras?: { value: Camera[]; expiresAt: number };
-        incidents?: { value: OperationalAlert[]; expiresAt: number };
-        corridors?: { value: CorridorSession[]; expiresAt: number };
-        audit?: { value: AuditEventRecord[]; expiresAt: number };
-      }
+      orgHw?: { value: { organization: Organization; highway: Highway }; expiresAt: number };
+      zones?: { value: Zone[]; expiresAt: number };
+      segments?: { value: RoadSegment[]; expiresAt: number };
+      cameras?: { value: Camera[]; expiresAt: number };
+      incidents?: { value: OperationalAlert[]; expiresAt: number };
+      corridors?: { value: CorridorSession[]; expiresAt: number };
+      audit?: { value: AuditEventRecord[]; expiresAt: number };
+    }
     | undefined;
 }
 
@@ -46,6 +55,9 @@ export async function getOrganizationAndHighway(): Promise<{
   organization: Organization;
   highway: Highway;
 }> {
+  if (!isDatabaseConfigured()) {
+    return { organization: DEMO_ORGANIZATION, highway: DEMO_HIGHWAY };
+  }
   const cache = getTopoCache();
   if (cache.orgHw && cache.orgHw.expiresAt > Date.now()) {
     return cache.orgHw.value;
@@ -92,6 +104,9 @@ export async function getOrganizationAndHighway(): Promise<{
 }
 
 export async function getAllZones(): Promise<Zone[]> {
+  if (!isDatabaseConfigured()) {
+    return DEMO_ZONES;
+  }
   const cache = getTopoCache();
   if (cache.zones && cache.zones.expiresAt > Date.now()) {
     return cache.zones.value;
@@ -125,6 +140,9 @@ export async function getAllZones(): Promise<Zone[]> {
 }
 
 export async function getZoneById(zoneId: string): Promise<Zone | null> {
+  if (!isDatabaseConfigured()) {
+    return DEMO_ZONES.find((z) => z.id === zoneId) ?? null;
+  }
   const res = await queryDb<{
     id: string;
     highway_id: string;
@@ -209,6 +227,9 @@ export async function saveCustomZoneToDb(zone: CustomZoneRecord): Promise<void> 
 }
 
 export async function getAllSegments(): Promise<RoadSegment[]> {
+  if (!isDatabaseConfigured()) {
+    return withOppositeCarriagewaySegments(DEMO_SEGMENTS);
+  }
   const cache = getTopoCache();
   if (cache.segments && cache.segments.expiresAt > Date.now()) {
     return cache.segments.value;
@@ -245,6 +266,9 @@ export async function getAllSegments(): Promise<RoadSegment[]> {
 }
 
 export async function getAllCameras(): Promise<Camera[]> {
+  if (!isDatabaseConfigured()) {
+    return withOppositeDemoCameras(DEMO_CAMERAS);
+  }
   const cache = getTopoCache();
   if (cache.cameras && cache.cameras.expiresAt > Date.now()) {
     return cache.cameras.value;
@@ -295,6 +319,9 @@ export async function getAllCameras(): Promise<Camera[]> {
 }
 
 export async function getCameraById(cameraId: string): Promise<Camera | null> {
+  if (!isDatabaseConfigured()) {
+    return withOppositeDemoCameras(DEMO_CAMERAS).find((c) => c.id === cameraId) ?? null;
+  }
   const res = await queryDb<{
     id: string;
     highway_id: string;
@@ -341,6 +368,28 @@ export async function getCameraById(cameraId: string): Promise<Camera | null> {
 }
 
 export async function getIncidentsFromDb(): Promise<OperationalAlert[]> {
+  if (!isDatabaseConfigured()) {
+    return listHazards().map((h) => ({
+      id: h.hazardId,
+      highwayId: DEMO_HIGHWAY.id,
+      zoneId: h.zoneId,
+      segmentId: h.segmentId,
+      cameraIds: h.cameraIds,
+      title: h.title,
+      severity: h.severity === "high" ? "high" : h.severity === "warning" ? "medium" : "low",
+      status:
+        h.status === "pending_operator_review"
+          ? "pending_verification"
+          : h.status === "approved" || h.status === "published"
+          ? "confirmed"
+          : "new",
+      lat: h.lat,
+      lng: h.lng,
+      summary: h.summary,
+      reportedAt: h.lastObservedAt,
+      isSimulated: h.isSimulated,
+    }));
+  }
   const cache = getTopoCache();
   if (cache.incidents && cache.incidents.expiresAt > Date.now()) {
     return cache.incidents.value;
@@ -477,20 +526,20 @@ function mapJobRow(r: {
     analysisParameters: r.analysis_parameters_json ?? undefined,
     results: hasResults
       ? {
-          totalFrameDetections: totalDetections,
-          detectionsByClass: r.detections_json ?? {},
-          approximateUniqueTracksByClass: {},
-          detectionTimeRanges: [],
-          qualityWarnings: r.quality_warnings_json ?? [],
-          visibilityAssessment: "Visibility distance in metres not assessed",
-          supportedClasses: ["person", "bicycle", "car", "motorcycle", "bus", "truck"],
-          doesNotDetect: [],
-          evidenceFrames: r.evidence_frames_json ?? [],
-          sampledFrames: [],
-          speedMetrics: r.speed_metrics_json ?? undefined,
-          densityAndClustering: r.density_clustering_json ?? undefined,
-          temporalAnalysis: r.temporal_analysis_json ?? undefined,
-        }
+        totalFrameDetections: totalDetections,
+        detectionsByClass: r.detections_json ?? {},
+        approximateUniqueTracksByClass: {},
+        detectionTimeRanges: [],
+        qualityWarnings: r.quality_warnings_json ?? [],
+        visibilityAssessment: "Visibility distance in metres not assessed",
+        supportedClasses: ["person", "bicycle", "car", "motorcycle", "bus", "truck"],
+        doesNotDetect: [],
+        evidenceFrames: r.evidence_frames_json ?? [],
+        sampledFrames: [],
+        speedMetrics: r.speed_metrics_json ?? undefined,
+        densityAndClustering: r.density_clustering_json ?? undefined,
+        temporalAnalysis: r.temporal_analysis_json ?? undefined,
+      }
       : undefined,
   };
 }
@@ -614,6 +663,9 @@ export async function saveWeatherToDb(obs: WeatherObservation): Promise<void> {
 export async function getLatestWeatherFromDb(
   zoneId: string
 ): Promise<WeatherObservation | null> {
+  if (!isDatabaseConfigured()) {
+    return null;
+  }
   const res = await queryDb<{
     zone_id: string;
     centroid_lat: number;
@@ -802,6 +854,9 @@ export async function getCorridorFromStore(
 }
 
 export async function listCorridorsFromStore(): Promise<CorridorSession[]> {
+  if (!isDatabaseConfigured()) {
+    return [];
+  }
   const cache = getTopoCache();
   if (cache.corridors && cache.corridors.expiresAt > Date.now()) {
     return cache.corridors.value;
@@ -834,12 +889,12 @@ export async function updateRecommendationDecisionInDb(params: {
     list.map((item) =>
       item.id === params.recommendationId
         ? {
-            ...item,
-            decision: params.decision,
-            decidedBy: params.actor,
-            decidedAt: nowIso,
-            operatorNote: params.operatorNote ?? item.operatorNote,
-          }
+          ...item,
+          decision: params.decision,
+          decidedBy: params.actor,
+          decidedAt: nowIso,
+          operatorNote: params.operatorNote ?? item.operatorNote,
+        }
         : item
     );
 
@@ -900,6 +955,21 @@ export async function recordAuditToStore(params: {
 }
 
 export async function listAuditFromStore(): Promise<AuditEventRecord[]> {
+  if (!isDatabaseConfigured()) {
+    return listTraceForRun(null)
+      .slice()
+      .reverse()
+      .map((t) => ({
+        id: t.id,
+        timestamp: t.occurredAt,
+        actor: t.sourceType === "simulated" ? "Simulation Orchestrator" : "Event Pipeline",
+        action: t.title,
+        zoneId: "zone-b",
+        sessionId: t.simulationRunId ?? undefined,
+        details: t.explanation,
+        dataSource: t.sourceType === "simulated" ? "Demo / Simulated" : "Actual API Data",
+      }));
+  }
   const cache = getTopoCache();
   if (cache.audit && cache.audit.expiresAt > Date.now()) {
     return cache.audit.value;
@@ -931,6 +1001,22 @@ export async function listAuditFromStore(): Promise<AuditEventRecord[]> {
 }
 
 export async function getPublishedDriverWarnings(): Promise<DriverWarningSummary[]> {
+  if (!isDatabaseConfigured()) {
+    return listWarnings()
+      .filter((w) => w.status === "published" || w.status === "approved")
+      .map((w) => ({
+        id: w.warningId,
+        highwayCode: w.highwayCode,
+        segmentId: w.segmentId,
+        segmentName: w.segmentName,
+        severity: w.severity === "high" || w.severity === "warning" ? "warning" : "advisory",
+        headline: w.headline,
+        recommendedAction: w.recommendedAction,
+        status: "published" as const,
+        lastUpdatedAt: w.createdAt,
+        isSimulated: w.isSimulated,
+      }));
+  }
   const res = await queryDb<{
     id: string;
     highway_code: string;

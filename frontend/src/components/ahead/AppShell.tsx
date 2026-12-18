@@ -104,6 +104,7 @@ export default function AppShell({
         ...(isAdmin
           ? [{ label: "Operations Dashboard", href: "/dashboard", icon: "dashboard" }]
           : []),
+        { label: "Live Demo & Trace", href: "/dashboard/demo", icon: "response" },
         { label: "Highway Map", href: "/dashboard/map", icon: "map" },
       ],
     },

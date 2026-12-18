@@ -143,32 +143,40 @@ export default function AppShell({
   ];
 
   return (
-    <div className="min-h-screen bg-[#f4f6f9] text-[#0b1d33] flex flex-col">
-      <header className="bg-[#0b1d33] text-white text-xs px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium text-slate-200">
-          SYGNAL / AHEAD · Highway Operations &amp; Risk Intelligence
+    <div className="min-h-screen bg-[#f7f5f1] text-[#15120f] flex flex-col">
+      <header className="bg-[#15120f] text-white text-xs px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-2 font-semibold tracking-wide text-[#f7f5f1]">
+          <span className="h-2 w-2 rounded-full bg-[#e10600]" aria-hidden="true" />
+          SYGNAL / AHEAD · Highway Control Room
         </span>
-        <Link href="/" className="text-slate-300 hover:text-white">
-          ← Landing Page
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link href="/driver" className="text-white/80 hover:text-white font-medium">
+            Driver View
+          </Link>
+          <Link href="/" className="text-white/70 hover:text-white">
+            ← Landing Page
+          </Link>
+        </div>
       </header>
 
       <div className="flex flex-1 flex-col md:flex-row">
-        <aside className="w-full md:w-60 shrink-0 border-b md:border-b-0 md:border-r border-slate-200 bg-white p-4 flex flex-col justify-between gap-6">
-          <div className="space-y-5">
-            <div className="pb-3 border-b border-slate-100">
+        <aside className="w-full md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-[#15120f]/10 bg-white p-5 flex flex-col justify-between gap-6">
+          <div className="space-y-6">
+            <div className="pb-4 border-b border-[#15120f]/10">
               <Link
                 href={isAdmin ? "/dashboard" : primaryZoneHref}
-                className="text-lg font-bold tracking-tight text-[#0b1d33]"
+                className="inline-flex items-center gap-2 text-lg font-bold tracking-wide text-[#15120f]"
               >
-                AHEAD
+                <span className="h-2.5 w-2.5 rounded-full bg-[#e10600]" aria-hidden="true" />
+                <span>SYGNAL</span>
+                <span className="text-xs font-normal tracking-normal text-[#6b645c]">/ Ops</span>
               </Link>
             </div>
 
             <nav aria-label="Operations Navigation" className="space-y-5">
               {sections.map((section) => (
                 <div key={section.title} className="space-y-1">
-                  <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <p className="px-3 text-[10px] font-bold uppercase tracking-widest text-[#8b8278]">
                     {section.title}
                   </p>
                   {section.items.map((item) => {
@@ -179,10 +187,10 @@ export default function AppShell({
                       <Link
                         key={item.label}
                         href={item.href}
-                        className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition ${
+                        className={`flex items-center gap-2.5 rounded-full px-3 py-2 text-sm font-medium transition ${
                           active
-                            ? "bg-[#2457d6] text-white"
-                            : "text-[#0b1d33] hover:bg-slate-100"
+                            ? "bg-[#e10600] text-white shadow-sm"
+                            : "text-[#15120f] hover:bg-[#f7f5f1]"
                         }`}
                       >
                         <NavIcon kind={item.icon} />
@@ -195,16 +203,18 @@ export default function AppShell({
             </nav>
           </div>
 
-          <div className="border-t border-slate-200 pt-4 space-y-3">
+          <div className="border-t border-[#15120f]/10 pt-4 space-y-3">
             <div>
-              <p className="text-xs font-semibold text-[#0b1d33]">{session.name}</p>
-              <p className="text-[11px] text-slate-500">{session.role.replace("_", " ")}</p>
+              <p className="text-xs font-bold text-[#15120f]">{session.name}</p>
+              <p className="text-[11px] text-[#6b645c] capitalize">
+                {session.role.replace("_", " ")}
+              </p>
             </div>
             <SignOutButton className="w-full" />
           </div>
         </aside>
 
-        <main className="flex-1 p-5 md:p-7 max-w-7xl w-full">{children}</main>
+        <main className="flex-1 p-5 md:p-8 max-w-[1440px] w-full">{children}</main>
       </div>
     </div>
   );

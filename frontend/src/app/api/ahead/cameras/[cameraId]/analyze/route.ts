@@ -131,7 +131,10 @@ export async function POST(
   }
 
   const { pythonBin, scriptPath, modelPath } = resolveBackendPaths();
-  if (!fs.existsSync(pythonBin) || !fs.existsSync(scriptPath)) {
+  if (
+    !fs.existsSync(/*turbopackIgnore: true*/ pythonBin) ||
+    !fs.existsSync(/*turbopackIgnore: true*/ scriptPath)
+  ) {
     return NextResponse.json(
       {
         error:
@@ -195,9 +198,13 @@ export async function POST(
     workerArgs.push("--calibration-mpp", String(calibrationMpp));
   }
 
-  const child = spawn(pythonBin, workerArgs, {
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const child = spawn(
+    /*turbopackIgnore: true*/ pythonBin,
+    /*turbopackIgnore: true*/ workerArgs,
+    {
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  );
 
   let stderr = "";
   child.stderr.on("data", (chunk: Buffer) => {

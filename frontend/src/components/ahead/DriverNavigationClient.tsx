@@ -54,7 +54,7 @@ function hazardIcon(category: DriverRouteWarning["hazardCategory"]): string {
       return "↘";
     case "possible_queue":
     case "potential_cluster":
-      return "⚠";
+      return "!";
     case "camera_unavailable":
       return "?";
     default:
@@ -131,11 +131,10 @@ export default function DriverNavigationClient({
       const data = (await res.json()) as RunsSnapshot;
       applySnapshot(data);
     } catch {
-      // Keep last known UI state on transient error
+      // keep last state on transient error
     }
   }, [applySnapshot]);
 
-  // Initial load + scenarios + SSE with coalesced refresh (preserves 017c977 fix)
   useEffect(() => {
     let closed = false;
     let poll: ReturnType<typeof setInterval> | null = null;
@@ -201,7 +200,6 @@ export default function DriverNavigationClient({
     };
   }, [applySnapshot, syncFromServer]);
 
-  // Deduplicated optional Web Speech API voice alerts
   useEffect(() => {
     if (!voiceEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) {
       return;
@@ -215,7 +213,7 @@ export default function DriverNavigationClient({
           : "ahead. ";
       const categoryPhrase = w.hazardCategory.replaceAll("_", " ");
       const utter = new SpeechSynthesisUtterance(
-        `AHEAD advisory. ${categoryPhrase} ${distPhrase} ${w.recommendedAction}`
+        `SYGNAL advisory. ${categoryPhrase} ${distPhrase} ${w.recommendedAction}`
       );
       utter.rate = 0.96;
       utter.lang = "en-IN";
@@ -246,7 +244,7 @@ export default function DriverNavigationClient({
       setRouteNote(
         data.warning ??
           (data.providerUsed === "corridor_waypoints"
-            ? "Showing validated NH-XX demo corridor waypoints (Mappls key unconfigured)."
+            ? "Showing validated NH-XX demo waypoints (Mappls key unconfigured)."
             : null)
       );
     } catch {
@@ -472,25 +470,21 @@ export default function DriverNavigationClient({
   );
   const destLabel = activeSession?.destinationLabel ?? selectedDest?.label ?? undefined;
 
-  // Derived corridor navigation progression (strictly from real session geometry!)
   const navStats = useMemo(() => {
     const segs = activeSession?.matchedSegments ?? [];
     const currentSegId = activeRun?.currentSegmentId ?? activeSession?.currentSegmentId ?? null;
     const currentIdx = segs.findIndex((s) => s.segmentId === currentSegId);
     const currentSeg = currentIdx >= 0 ? segs[currentIdx] : segs[0] ?? null;
     const nextSeg = currentIdx >= 0 && currentIdx + 1 < segs.length ? segs[currentIdx + 1] : null;
-    const remainingKm =
-      vehiclePos && destCoord ? haversineKm(vehiclePos, destCoord) : null;
+    const remainingKm = vehiclePos && destCoord ? haversineKm(vehiclePos, destCoord) : null;
     const progressPct =
       activeRun && activeRun.durationSeconds > 0
         ? Math.min(100, Math.round((activeRun.simulationTimeSeconds / activeRun.durationSeconds) * 100))
         : 0;
-    const etaMin =
-      remainingKm !== null ? Math.max(1, Math.round((remainingKm / 65) * 60)) : null;
+    const etaMin = remainingKm !== null ? Math.max(1, Math.round((remainingKm / 65) * 60)) : null;
     return { currentSeg, nextSeg, remainingKm, progressPct, etaMin };
   }, [activeSession, activeRun, vehiclePos, destCoord]);
 
-  // Split warnings cleanly so completed runs STILL show passed/acknowledged history + rejected opposite-lane events!
   const activeWarnings = useMemo(
     () =>
       warnings
@@ -502,101 +496,100 @@ export default function DriverNavigationClient({
     () => warnings.filter((w) => w.status === "expired" || w.status === "resolved"),
     [warnings]
   );
-  const filteredHazards = useMemo(
-    () => hazards.filter((h) => Boolean(h.rejectionReason)),
-    [hazards]
-  );
+  const filteredHazards = useMemo(() => hazards.filter((h) => Boolean(h.rejectionReason)), [hazards]);
 
   const isSimulated = locationMode === "simulation";
   const isRunning = activeRun?.status === "running";
   const isPaused = activeRun?.status === "paused";
 
   return (
-    <div className="min-h-screen bg-[#061120] text-slate-100 flex flex-col">
-      {/* Sleek Compact Top Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#091628]/95 backdrop-blur px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div className="min-h-screen bg-[#f7f5f1] text-[#15120f] flex flex-col">
+      {/* Editorial Top Bar — exact match to SYGNAL Hero */}
+      <header className="sticky top-0 z-30 border-b border-[#15120f]/10 bg-[#f7f5f1]/95 backdrop-blur px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/" className="text-base font-bold tracking-tight text-white">
-            AHEAD
+          <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-wide text-[#15120f]">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#e10600]" aria-hidden="true" />
+            <span>SYGNAL</span>
+            <span className="text-xs font-normal tracking-normal text-[#6b645c]">/ Driver</span>
           </Link>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
               isSimulated
-                ? "border border-amber-500/40 bg-amber-500/15 text-amber-300"
-                : "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                ? "bg-[#15120f] text-white"
+                : "bg-[#e10600] text-white"
             }`}
           >
             {isSimulated ? "SIMULATION" : "LIVE GPS"}
           </span>
-          <span
-            className={`hidden sm:inline-flex items-center gap-1.5 text-[11px] ${
-              connMode === "sse" ? "text-emerald-400" : "text-slate-400"
-            }`}
-          >
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6b645c]">
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                connMode === "sse" ? "bg-emerald-400" : "bg-amber-400"
+              className={`h-2 w-2 rounded-full ${
+                connMode === "sse" ? "bg-[#e10600]" : "bg-[#9c948b]"
               }`}
             />
-            {connMode === "sse" ? "Live SSE Connected" : "Polling Sync"}
+            {connMode === "sse" ? "Live SSE" : "Polling Sync"}
           </span>
         </div>
 
-        <nav className="flex flex-wrap items-center gap-1.5 text-xs">
+        <nav className="flex flex-wrap items-center gap-2 text-xs font-medium">
           <button
             type="button"
             onClick={() => setVoiceEnabled((v) => !v)}
-            className={`rounded-md border px-2.5 py-1.5 font-medium transition ${
+            className={`rounded-full border px-3.5 py-1.5 transition ${
               voiceEnabled
-                ? "border-emerald-500/60 bg-emerald-500/20 text-emerald-200"
-                : "border-slate-700 bg-slate-900/70 text-slate-300 hover:bg-slate-800"
+                ? "border-[#e10600] bg-[#e10600] text-white"
+                : "border-[#15120f]/20 bg-white text-[#15120f] hover:border-[#15120f]"
             }`}
           >
-            {voiceEnabled ? "Voice: ON" : "Voice: OFF"}
+            {voiceEnabled ? "Voice Alerts ON" : "Voice Alerts"}
           </button>
           <button
             type="button"
             onClick={() => setShowTrace((v) => !v)}
-            className={`rounded-md border px-2.5 py-1.5 font-medium transition ${
+            className={`rounded-full border px-3.5 py-1.5 transition ${
               showTrace
-                ? "border-blue-500 bg-blue-600 text-white"
-                : "border-slate-700 bg-slate-900/70 text-slate-200 hover:bg-slate-800"
+                ? "border-[#15120f] bg-[#15120f] text-white"
+                : "border-[#15120f]/20 bg-white text-[#15120f] hover:border-[#15120f]"
             }`}
           >
             How AHEAD Works
           </button>
           <Link
             href="/dashboard/demo"
-            className="rounded-md border border-slate-700 bg-slate-900/70 px-2.5 py-1.5 text-slate-200 hover:bg-slate-800"
+            className="rounded-full border border-[#15120f]/20 bg-white px-3.5 py-1.5 text-[#15120f] hover:border-[#15120f] transition"
           >
             Control Room
           </Link>
           <Link
             href="/"
-            className="rounded-md px-2.5 py-1.5 text-slate-400 hover:text-white"
+            className="px-2 py-1.5 text-[#6b645c] hover:text-[#15120f] transition"
           >
             Landing
           </Link>
         </nav>
       </header>
 
-      {/* Main Full-Viewport Navigation Workspace */}
-      <main className="flex-1 p-3 md:p-4 max-w-[1600px] w-full mx-auto space-y-4">
+      {/* Main Workspace */}
+      <main className="flex-1 p-3 md:p-5 max-w-[1600px] w-full mx-auto space-y-5">
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-red-500/50 bg-red-950/60 px-4 py-2 text-xs text-red-200 flex items-center justify-between"
+            className="rounded-xl border border-[#e10600]/40 bg-[#fff5f5] px-4 py-2.5 text-xs font-medium text-[#a30500] flex items-center justify-between"
           >
             <span>{error}</span>
-            <button type="button" onClick={() => setError(null)} className="text-red-300 hover:text-white">
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="font-bold underline ml-4"
+            >
               Dismiss
             </button>
           </div>
         )}
 
-        <div className="grid gap-3 lg:grid-cols-12 items-stretch">
-          {/* Primary Map Workspace (takes majority of viewport) */}
-          <div className="lg:col-span-8 relative flex flex-col lg:h-[calc(100vh-92px)] min-h-[540px]">
+        <div className="grid gap-4 lg:grid-cols-12 items-stretch">
+          {/* Primary Map Workspace */}
+          <div className="lg:col-span-8 relative flex flex-col lg:h-[calc(100vh-108px)] min-h-[540px]">
             <CorridorVectorMap
               zones={initialZones}
               segments={initialSegments}
@@ -614,51 +607,51 @@ export default function DriverNavigationClient({
               destination={destCoord}
               destinationLabel={destLabel}
               isSimulated={isSimulated}
-              darkTheme
+              editorialTheme
               fullHeight
             />
 
-            {/* Floating Navigation Instruction Panel (top-left of map) */}
+            {/* Floating Black Editorial Navigation Instruction Card */}
             {(activeSession || activeRun) && (
-              <div className="pointer-events-none absolute top-14 left-3 z-20 max-w-xs sm:max-w-sm rounded-xl border border-blue-500/40 bg-[#081526]/92 p-3.5 text-white shadow-2xl backdrop-blur">
-                <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-300">
-                  <span>{navStats.currentSeg?.direction ?? activeRun?.currentDirection ?? "Southbound"}</span>
-                  <span>
+              <div className="pointer-events-none absolute top-14 left-3 z-20 max-w-xs sm:max-w-sm rounded-2xl bg-[#15120f] p-4 text-[#f7f5f1] shadow-[0_18px_40px_rgba(21,18,15,0.28)] border border-white/10">
+                <div className="flex items-center justify-between gap-3 text-[10px] font-bold uppercase tracking-widest">
+                  <span className="text-[#ff5954]">
+                    {navStats.currentSeg?.direction ?? activeRun?.currentDirection ?? "Southbound"}
+                  </span>
+                  <span className="font-mono text-white/75">
                     {navStats.remainingKm !== null ? `${navStats.remainingKm.toFixed(1)} km left` : ""}
                     {navStats.etaMin !== null && isSimulated ? ` · ~${navStats.etaMin} min` : ""}
                   </span>
                 </div>
-                <p className="mt-1 text-sm font-semibold leading-snug text-white">
+                <p className="mt-1.5 text-sm font-semibold leading-snug text-white">
                   {navStats.nextSeg
-                    ? `Continue toward ${navStats.nextSeg.segmentName}`
+                    ? `Proceed toward ${navStats.nextSeg.segmentName}`
                     : activeRun?.status === "completed"
                     ? "Arrived at destination"
-                    : `Continue along ${navStats.currentSeg?.segmentName ?? "NH-XX Corridor"}`}
+                    : `Continue on ${navStats.currentSeg?.segmentName ?? "NH-XX Corridor"}`}
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-300">
-                  To: {destLabel ?? "NH-XX South Toll Exit (KM 46)"}
+                <p className="mt-0.5 text-[11px] text-white/65">
+                  To {destLabel ?? "NH-XX South Toll Exit (KM 46)"}
                 </p>
                 {activeRun && (
-                  <div className="mt-2 space-y-1">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                      <div
-                        className="h-full rounded-full bg-blue-500 transition-all duration-500"
-                        style={{ width: `${navStats.progressPct}%` }}
-                      />
-                    </div>
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                    <div
+                      className="h-full rounded-full bg-[#e10600] transition-all duration-500"
+                      style={{ width: `${navStats.progressPct}%` }}
+                    />
                   </div>
                 )}
               </div>
             )}
 
-            {/* Floating Bottom Simulation Controls Bar */}
-            <div className="absolute bottom-14 sm:bottom-3 right-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-slate-700/80 bg-[#091628]/95 px-3 py-2 shadow-2xl backdrop-blur">
+            {/* Floating Simulation Control Pill */}
+            <div className="absolute bottom-14 sm:bottom-3 right-3 z-20 flex flex-wrap items-center gap-2 rounded-full border border-[#15120f]/15 bg-white/95 px-3 py-2 shadow-[0_14px_34px_rgba(21,18,15,0.14)] backdrop-blur">
               <select
                 aria-label="Simulation scenario"
                 value={selectedScenarioId}
                 onChange={(e) => setSelectedScenarioId(e.target.value)}
                 disabled={busy || isRunning}
-                className="rounded-md border border-slate-700 bg-[#071324] px-2.5 py-1.5 text-[11px] font-medium text-slate-100 focus:border-blue-500 focus:outline-none"
+                className="rounded-full border border-[#15120f]/15 bg-[#f7f5f1] px-3 py-1.5 text-[11px] font-semibold text-[#15120f] focus:border-[#e10600] focus:outline-none"
               >
                 {scenarios.length === 0 ? (
                   <option value="fog_and_traffic_slowdown">Fog + Traffic Slowdown</option>
@@ -675,7 +668,7 @@ export default function DriverNavigationClient({
                 type="button"
                 disabled={busy}
                 onClick={() => void handleRunDemo()}
-                className="rounded-md bg-amber-500 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-950 transition hover:bg-amber-400 disabled:opacity-50"
+                className="rounded-full bg-[#e10600] px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-[#a30500] disabled:opacity-50"
               >
                 {busy ? "..." : "Run Live Demo"}
               </button>
@@ -685,7 +678,7 @@ export default function DriverNavigationClient({
                   type="button"
                   disabled={busy}
                   onClick={() => void handleSimControl("pause")}
-                  className="rounded-md border border-slate-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800"
+                  className="rounded-full border border-[#15120f]/20 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#15120f] hover:border-[#15120f]"
                 >
                   Pause
                 </button>
@@ -695,7 +688,7 @@ export default function DriverNavigationClient({
                   type="button"
                   disabled={busy}
                   onClick={() => void handleSimControl("resume")}
-                  className="rounded-md border border-emerald-500/60 bg-emerald-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/30"
+                  className="rounded-full bg-[#15120f] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-black"
                 >
                   Resume
                 </button>
@@ -705,7 +698,7 @@ export default function DriverNavigationClient({
                   type="button"
                   disabled={busy}
                   onClick={() => void handleSimControl("stop")}
-                  className="rounded-md border border-red-500/60 bg-red-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-red-200 hover:bg-red-500/30"
+                  className="rounded-full border border-[#e10600]/40 bg-[#fff5f5] px-3 py-1.5 text-[11px] font-semibold text-[#a30500] hover:bg-[#ffe5e5]"
                 >
                   Stop
                 </button>
@@ -715,33 +708,34 @@ export default function DriverNavigationClient({
                   type="button"
                   disabled={busy}
                   onClick={() => void handleSimControl("reset")}
-                  className="rounded-md border border-slate-600 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+                  className="rounded-full border border-[#15120f]/20 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#15120f] hover:border-[#15120f]"
                 >
                   Replay
                 </button>
               )}
               {activeRun && (
-                <span className="hidden md:inline font-mono text-[10px] text-slate-400 pl-1">
-                  {activeRun.status.toUpperCase()} · {activeRun.simulationTimeSeconds.toFixed(1)}s/{activeRun.durationSeconds}s
+                <span className="hidden md:inline font-mono text-[10px] font-semibold text-[#6b645c] pr-1">
+                  {activeRun.status.toUpperCase()} · {activeRun.simulationTimeSeconds.toFixed(1)}s/
+                  {activeRun.durationSeconds}s
                 </span>
               )}
             </div>
           </div>
 
-          {/* Right Floating Navigation & Hazard Intelligence Column */}
-          <aside className="lg:col-span-4 flex flex-col gap-3 lg:h-[calc(100vh-92px)] lg:overflow-y-auto pr-0.5">
-            {/* Destination Search & Location Mode */}
-            <section className="rounded-xl border border-slate-800 bg-[#0b1d33] p-3.5 space-y-2.5">
+          {/* Right Editorial HUD Column */}
+          <aside className="lg:col-span-4 flex flex-col gap-3 lg:h-[calc(100vh-108px)] lg:overflow-y-auto pr-0.5">
+            {/* Destination Card */}
+            <section className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-3 shadow-[0_6px_20px_rgba(21,18,15,0.04)]">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#15120f]">
                   Destination
                 </h2>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   {locationMode === "simulation" ? (
                     <button
                       type="button"
                       onClick={startLiveGps}
-                      className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-slate-300 hover:bg-slate-800"
+                      className="rounded-full border border-[#15120f]/20 bg-[#f7f5f1] px-2.5 py-0.5 text-[10px] font-semibold text-[#15120f] hover:border-[#15120f]"
                     >
                       Use Live GPS
                     </button>
@@ -749,7 +743,7 @@ export default function DriverNavigationClient({
                     <button
                       type="button"
                       onClick={stopLiveGps}
-                      className="rounded border border-red-500/50 bg-red-500/20 px-2 py-0.5 text-[10px] font-medium text-red-200"
+                      className="rounded-full bg-[#e10600] px-2.5 py-0.5 text-[10px] font-bold text-white"
                     >
                       Stop GPS
                     </button>
@@ -758,7 +752,7 @@ export default function DriverNavigationClient({
                     <button
                       type="button"
                       onClick={handleClearRoute}
-                      className="text-[10px] text-slate-400 hover:text-white"
+                      className="text-[10px] font-semibold text-[#6b645c] hover:text-[#e10600]"
                     >
                       Clear
                     </button>
@@ -766,7 +760,7 @@ export default function DriverNavigationClient({
                 </div>
               </div>
 
-              <form onSubmit={handleSearch} className="flex gap-1.5">
+              <form onSubmit={handleSearch} className="flex gap-2">
                 <input
                   type="text"
                   value={query}
@@ -782,48 +776,48 @@ export default function DriverNavigationClient({
                   }}
                   placeholder="Enter destination (e.g. KM 36, KM 46)..."
                   aria-label="Destination search"
-                  className="flex-1 min-w-0 rounded-lg border border-slate-700 bg-[#071324] px-3 py-2 text-xs text-white placeholder-slate-400 focus:border-blue-500 focus:outline-none"
+                  className="flex-1 min-w-0 rounded-full border border-[#15120f]/20 bg-[#f7f5f1] px-4 py-2 text-xs text-[#15120f] placeholder-[#8b8278] focus:border-[#e10600] focus:bg-white focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={searching}
-                  className="rounded-lg bg-[#2457d6] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1b44ab] disabled:opacity-50"
+                  className="rounded-full bg-[#15120f] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#e10600] disabled:opacity-50"
                 >
                   {searching ? "..." : "Route"}
                 </button>
               </form>
 
               {suggestions.length > 0 && (
-                <div className="max-h-40 overflow-y-auto space-y-1">
+                <div className="max-h-40 overflow-y-auto space-y-1.5">
                   {suggestions.map((s) => (
                     <button
                       key={s.id}
                       type="button"
                       onClick={() => void handleSelectDestination(s)}
-                      className="w-full rounded-md border border-slate-700/80 bg-[#071324] px-2.5 py-1.5 text-left text-xs text-slate-100 hover:border-blue-500"
+                      className="w-full rounded-xl border border-[#15120f]/10 bg-[#f7f5f1] px-3 py-2 text-left text-xs text-[#15120f] transition hover:border-[#e10600] hover:bg-white"
                     >
                       <p className="font-semibold truncate">{s.label}</p>
-                      <p className="text-[10px] text-slate-400 truncate">{s.sublabel}</p>
+                      <p className="text-[10px] text-[#6b645c] truncate">{s.sublabel}</p>
                     </button>
                   ))}
                 </div>
               )}
 
-              {gpsStatus && <p className="text-[11px] text-sky-300">{gpsStatus}</p>}
-              {routeNote && <p className="text-[10px] text-amber-300">{routeNote}</p>}
+              {gpsStatus && <p className="text-[11px] font-medium text-[#15120f]">{gpsStatus}</p>}
+              {routeNote && <p className="text-[10px] text-[#6b645c]">{routeNote}</p>}
             </section>
 
-            {/* Active Warnings & Upcoming Hazards Strip */}
+            {/* Active Warnings Ahead */}
             <section
               aria-label="Active driver warnings"
-              className="rounded-xl border border-slate-800 bg-[#0b1d33] p-3.5 space-y-2.5"
+              className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-3 shadow-[0_6px_20px_rgba(21,18,15,0.04)]"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#15120f]">
                   Active Hazards Ahead ({activeWarnings.length})
                 </h2>
-                <span className="text-[10px] font-mono text-slate-400">
-                  Last check: {formatClockTime(lastAnalyzedAt)}
+                <span className="text-[10px] font-mono text-[#6b645c]">
+                  {formatClockTime(lastAnalyzedAt)}
                 </span>
               </div>
 
@@ -832,11 +826,7 @@ export default function DriverNavigationClient({
                   {activeWarnings.map((w) => (
                     <span
                       key={`strip-${w.warningId}`}
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                        w.severity === "high"
-                          ? "bg-red-500/20 text-red-200 border border-red-500/40"
-                          : "bg-amber-500/20 text-amber-200 border border-amber-500/40"
-                      }`}
+                      className="rounded-full bg-[#e10600] px-2.5 py-0.5 text-[10px] font-bold text-white"
                     >
                       {hazardIcon(w.hazardCategory)} {w.hazardCategory.replaceAll("_", " ")} ·{" "}
                       {w.distanceAheadMeters !== null
@@ -848,9 +838,9 @@ export default function DriverNavigationClient({
               )}
 
               {activeWarnings.length === 0 ? (
-                <div className="rounded-lg border border-slate-800 bg-[#071324] p-3.5 text-xs text-slate-300 space-y-1">
-                  <p className="font-semibold text-white">No active hazards ahead right now</p>
-                  <p className="text-[11px] leading-relaxed text-slate-400">
+                <div className="rounded-xl border border-[#15120f]/10 bg-[#f7f5f1] p-4 text-xs space-y-1">
+                  <p className="font-bold text-[#15120f]">No active hazards ahead</p>
+                  <p className="text-[11px] leading-relaxed text-[#6b645c]">
                     {activeRun?.status === "completed"
                       ? "Simulation completed — hazards encountered on this journey moved behind the vehicle and appear below."
                       : "Only fresh, direction-matched hazards ahead on your route appear here. Missing camera data is never treated as guaranteed safe."}
@@ -863,46 +853,36 @@ export default function DriverNavigationClient({
                       key={w.warningId}
                       role="status"
                       aria-live="polite"
-                      className={`rounded-xl border p-3.5 space-y-2 ${
-                        w.severity === "high"
-                          ? "border-red-500/60 bg-red-950/35"
-                          : "border-amber-500/60 bg-amber-950/20"
-                      }`}
+                      className="rounded-xl border-l-4 border-l-[#e10600] border border-[#e10600]/25 bg-[#fff6f5] p-3.5 space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${
-                              w.severity === "high"
-                                ? "bg-red-500 text-white"
-                                : "bg-amber-500 text-slate-950"
-                            }`}
-                          >
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e10600] text-sm font-black text-white">
                             {hazardIcon(w.hazardCategory)}
                           </span>
                           <div>
-                            <p className="text-[10px] font-bold uppercase tracking-wide text-amber-300">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#e10600]">
                               {w.hazardCategory.replaceAll("_", " ")} ·{" "}
                               {w.distanceAheadMeters !== null
                                 ? `${(w.distanceAheadMeters / 1000).toFixed(2)} km ahead`
                                 : "On route"}
                             </p>
-                            <h3 className="text-xs font-bold leading-snug text-white">
+                            <h3 className="text-xs font-bold leading-snug text-[#15120f]">
                               {w.headline}
                             </h3>
                           </div>
                         </div>
-                        <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-300">
+                        <span className="shrink-0 rounded-full bg-[#15120f] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
                           {w.isSimulated ? "SIM" : "LIVE"}
                         </span>
                       </div>
 
-                      <p className="text-xs leading-relaxed text-slate-200">{w.message}</p>
-                      <p className="text-[11px] font-semibold text-emerald-300">
+                      <p className="text-xs leading-relaxed text-[#2d2722]">{w.message}</p>
+                      <p className="text-[11px] font-bold text-[#15120f]">
                         Action: {w.recommendedAction}
                       </p>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700/60 pt-2 text-[10px] text-slate-400">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e10600]/15 pt-2 text-[10px] text-[#6b645c]">
                         <span>
                           {w.freshness.toUpperCase()} · Conf {w.confidence.toFixed(2)} ·{" "}
                           {formatClockTime(w.observedAt)}
@@ -911,12 +891,12 @@ export default function DriverNavigationClient({
                           <button
                             type="button"
                             onClick={() => void handleAcknowledge(w.warningId)}
-                            className="rounded-md bg-white/10 border border-white/20 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-white/20"
+                            className="rounded-full bg-[#15120f] px-3 py-1 text-[10px] font-bold text-white transition hover:bg-[#e10600]"
                           >
                             Acknowledge
                           </button>
                         ) : (
-                          <span className="text-emerald-300 font-semibold">✓ Acknowledged</span>
+                          <span className="font-bold text-[#15120f]">✓ Acknowledged</span>
                         )}
                       </div>
                     </article>
@@ -925,26 +905,26 @@ export default function DriverNavigationClient({
               )}
             </section>
 
-            {/* Passed / Cleared Warnings from Current Run (fixes "vanished after complete") */}
+            {/* Delivered & Passed Warnings */}
             {pastWarnings.length > 0 && (
-              <section className="rounded-xl border border-slate-800 bg-[#0b1d33] p-3.5 space-y-2">
-                <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Delivered &amp; Passed This Run ({pastWarnings.length})
+              <section className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-2.5 shadow-[0_6px_20px_rgba(21,18,15,0.04)]">
+                <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#6b645c]">
+                  Delivered &amp; Passed ({pastWarnings.length})
                 </h2>
                 <div className="space-y-1.5">
                   {pastWarnings.map((w) => (
                     <div
                       key={w.warningId}
-                      className="rounded-lg border border-slate-800 bg-[#071324] px-3 py-2 text-[11px] space-y-0.5"
+                      className="rounded-xl border border-[#15120f]/10 bg-[#f7f5f1] px-3 py-2.5 text-[11px] space-y-0.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-200 truncate">{w.headline}</span>
-                        <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-slate-400">
-                          {w.acknowledgedAt ? "Acknowledged" : "Passed"}
+                        <span className="font-bold text-[#15120f] truncate">{w.headline}</span>
+                        <span className="shrink-0 rounded-full bg-[#15120f] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
+                          {w.acknowledgedAt ? "Ack" : "Passed"}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-400">
-                        {w.segmentId} ({w.direction}) · Delivered {formatClockTime(w.createdAt)} ·{" "}
+                      <p className="text-[10px] text-[#6b645c]">
+                        {w.segmentId} ({w.direction}) · {formatClockTime(w.createdAt)} ·{" "}
                         {w.isSimulated ? "SIMULATION" : "LIVE"}
                       </p>
                     </div>
@@ -953,25 +933,25 @@ export default function DriverNavigationClient({
               </section>
             )}
 
-            {/* Filtered / Rejected Hazards (proves opposite-carriageway rejection!) */}
+            {/* Filtered Out Opposite-Carriageway Hazards */}
             {filteredHazards.length > 0 && (
-              <section className="rounded-xl border border-slate-800 bg-[#0b1d33] p-3.5 space-y-2">
-                <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Filtered Out by Direction Check ({filteredHazards.length})
+              <section className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-2.5 shadow-[0_6px_20px_rgba(21,18,15,0.04)]">
+                <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#6b645c]">
+                  Direction-Filtered ({filteredHazards.length})
                 </h2>
                 <div className="space-y-1.5">
                   {filteredHazards.map((h) => (
                     <div
                       key={h.hazardId}
-                      className="rounded-lg border border-slate-700/70 bg-slate-900/60 px-3 py-2 text-[11px] space-y-0.5"
+                      className="rounded-xl border border-[#15120f]/10 bg-[#f7f5f1] px-3 py-2.5 text-[11px] space-y-0.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-300 truncate">{h.title}</span>
-                        <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-300">
+                        <span className="font-bold text-[#15120f] truncate">{h.title}</span>
+                        <span className="shrink-0 rounded-full border border-[#15120f]/20 bg-white px-2 py-0.5 text-[9px] font-bold uppercase text-[#15120f]">
                           IGNORED
                         </span>
                       </div>
-                      <p className="text-[10px] leading-relaxed text-slate-400">
+                      <p className="text-[10px] leading-relaxed text-[#6b645c]">
                         {h.rejectionReason}
                       </p>
                     </div>
@@ -982,14 +962,14 @@ export default function DriverNavigationClient({
 
             {/* Published RDS Advisories fallback */}
             {publishedWarnings.length > 0 && warnings.length === 0 && (
-              <section className="rounded-xl border border-slate-800 bg-[#0b1d33] p-3.5 space-y-2">
-                <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Published Corridor Advisories (RDS)
+              <section className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-2">
+                <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#6b645c]">
+                  Published Advisories (RDS)
                 </h2>
                 {publishedWarnings.map((pw) => (
-                  <div key={pw.id} className="rounded-lg border border-slate-800 bg-[#071324] p-3 text-xs space-y-1">
-                    <p className="font-semibold text-amber-300">{pw.headline}</p>
-                    <p className="text-slate-300 text-[11px]">{pw.recommendedAction}</p>
+                  <div key={pw.id} className="rounded-xl border border-[#15120f]/10 bg-[#f7f5f1] p-3 text-xs space-y-1">
+                    <p className="font-bold text-[#15120f]">{pw.headline}</p>
+                    <p className="text-[#6b645c] text-[11px]">{pw.recommendedAction}</p>
                   </div>
                 ))}
               </section>
@@ -997,12 +977,12 @@ export default function DriverNavigationClient({
           </aside>
         </div>
 
-        {/* Toggleable Backend System Trace */}
+        {/* Toggleable Live System Trace */}
         {showTrace && (
           <SystemTracePanel
             trace={trace}
             simulationRunId={activeRun?.simulationRunId ?? null}
-            darkTheme
+            editorialTheme
           />
         )}
       </main>

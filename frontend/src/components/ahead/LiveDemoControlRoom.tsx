@@ -216,38 +216,38 @@ export default function LiveDemoControlRoom() {
   return (
     <section
       aria-label="Coordinated Live Demo Control Room"
-      className="rounded-2xl border border-blue-200 bg-gradient-to-br from-white via-blue-50/30 to-slate-50 p-5 md:p-6 shadow-sm space-y-5"
+      className="rounded-2xl border border-[#15120f]/15 bg-white p-5 md:p-6 shadow-[0_14px_40px_rgba(21,18,15,0.06)] space-y-5"
     >
       {/* Header & Controls */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="space-y-1">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#15120f]/10 pb-4">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-[#2457d6] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+            <span className="rounded-full bg-[#e10600] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
               Coordinated Simulation
             </span>
-            <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+            <span className="rounded-full bg-[#15120f] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
               SIMULATION ONLY
             </span>
-            <span className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[10px] font-medium text-slate-600">
+            <span className="rounded-full border border-[#15120f]/15 bg-[#f7f5f1] px-2.5 py-0.5 text-[10px] font-semibold text-[#15120f]">
               Store:{" "}
               {snapshot?.persistenceMode === "rds_postgresql"
                 ? "RDS PostgreSQL"
                 : "Local Demo Fallback"}
             </span>
             <span
-              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
                 connMode === "sse"
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                  : "border-slate-300 bg-white text-slate-600"
+                  ? "border-[#e10600]/30 bg-[#fff5f5] text-[#a30500]"
+                  : "border-[#15120f]/15 bg-[#f7f5f1] text-[#6b645c]"
               }`}
             >
-              Transport: {connMode === "sse" ? "SSE Live Stream" : "Bounded Polling"}
+              {connMode === "sse" ? "● SSE Live Stream" : "Bounded Polling"}
             </span>
           </div>
-          <h2 className="text-xl font-semibold text-[#0b1d33]">
-            One-Click End-to-End AHEAD Demo
+          <h2 className="text-xl md:text-2xl font-bold tracking-tight text-[#15120f]">
+            One-Click End-to-End SYGNAL Demo
           </h2>
-          <p className="text-xs text-slate-600 max-w-2xl">
+          <p className="text-xs text-[#6b645c] max-w-2xl leading-relaxed">
             Starts one backend-controlled simulation run shared across the driver map, camera
             observations, hazard correlation, direction-aware route matching, warnings, and
             Live System Trace.
@@ -257,7 +257,7 @@ export default function LiveDemoControlRoom() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/driver"
-            className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0b1d33] hover:bg-slate-50"
+            className="rounded-full border border-[#15120f] bg-[#15120f] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#e10600] hover:border-[#e10600]"
           >
             Open Driver View →
           </Link>
@@ -265,20 +265,20 @@ export default function LiveDemoControlRoom() {
       </div>
 
       {/* Scenario Selector + Run Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#15120f]/10 bg-[#f7f5f1] p-4">
         <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
           <label
             htmlFor="ahead-scenario-select"
-            className="text-xs font-semibold text-[#0b1d33] whitespace-nowrap"
+            className="text-xs font-bold uppercase tracking-wider text-[#15120f] whitespace-nowrap"
           >
-            Scenario:
+            Scenario
           </label>
           <select
             id="ahead-scenario-select"
             value={selectedScenarioId}
             onChange={(e) => setSelectedScenarioId(e.target.value)}
             disabled={busy || isRunning}
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-[#0b1d33] focus:border-[#2457d6] focus:outline-none min-w-[220px]"
+            className="rounded-full border border-[#15120f]/20 bg-white px-4 py-2 text-xs font-semibold text-[#15120f] focus:border-[#e10600] focus:outline-none min-w-[230px]"
           >
             {scenarios.length === 0 ? (
               <option value="fog_and_traffic_slowdown">Fog + Traffic Slowdown</option>
@@ -297,7 +297,7 @@ export default function LiveDemoControlRoom() {
             type="button"
             disabled={busy}
             onClick={() => void handleStart()}
-            className="rounded-md bg-[#2457d6] px-5 py-2 text-xs font-bold uppercase tracking-wide text-white shadow-sm transition hover:bg-[#1b44ab] disabled:opacity-50"
+            className="rounded-full bg-[#e10600] px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-[#a30500] disabled:opacity-50"
           >
             {busy ? "Starting..." : "Run Live Demo"}
           </button>
@@ -307,7 +307,7 @@ export default function LiveDemoControlRoom() {
               type="button"
               disabled={busy}
               onClick={() => void handleAction("pause")}
-              className="rounded-md border border-amber-400 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+              className="rounded-full border border-[#15120f]/20 bg-white px-4 py-2 text-xs font-semibold text-[#15120f] hover:border-[#15120f] disabled:opacity-50"
             >
               Pause
             </button>
@@ -317,7 +317,7 @@ export default function LiveDemoControlRoom() {
               type="button"
               disabled={busy}
               onClick={() => void handleAction("resume")}
-              className="rounded-md border border-emerald-400 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+              className="rounded-full bg-[#15120f] px-4 py-2 text-xs font-semibold text-white hover:bg-black disabled:opacity-50"
             >
               Resume
             </button>
@@ -327,7 +327,7 @@ export default function LiveDemoControlRoom() {
               type="button"
               disabled={busy}
               onClick={() => void handleAction("stop")}
-              className="rounded-md border border-red-300 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+              className="rounded-full border border-[#e10600]/40 bg-[#fff5f5] px-4 py-2 text-xs font-semibold text-[#a30500] hover:bg-[#ffe5e5] disabled:opacity-50"
             >
               Stop
             </button>
@@ -337,7 +337,7 @@ export default function LiveDemoControlRoom() {
               type="button"
               disabled={busy}
               onClick={() => void handleAction("reset")}
-              className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0b1d33] hover:bg-slate-100 disabled:opacity-50"
+              className="rounded-full border border-[#15120f]/20 bg-white px-4 py-2 text-xs font-semibold text-[#15120f] hover:border-[#15120f] disabled:opacity-50"
             >
               Reset
             </button>
@@ -346,35 +346,35 @@ export default function LiveDemoControlRoom() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-[#e10600]/40 bg-[#fff5f5] px-4 py-2.5 text-xs font-medium text-[#a30500]"
+        >
           {error}
         </div>
       )}
 
       {/* Shared Run Status Bar */}
       {run && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
+        <div className="rounded-2xl bg-[#15120f] p-4 text-[#f7f5f1] space-y-2.5 shadow-[0_12px_28px_rgba(21,18,15,0.18)]">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-2.5">
               <span
-                className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                   run.status === "running"
-                    ? "bg-emerald-100 text-emerald-800"
-                    : run.status === "paused"
-                    ? "bg-amber-100 text-amber-800"
-                    : run.status === "completed"
-                    ? "bg-blue-100 text-[#2457d6]"
-                    : "bg-slate-200 text-slate-700"
+                    ? "bg-[#e10600] text-white"
+                    : "bg-white/15 text-white"
                 }`}
               >
                 {run.status}
               </span>
-              <span className="font-mono text-[#0b1d33]">Run ID: {run.simulationRunId}</span>
-              <span className="text-slate-500">
-                Segment: <strong>{run.currentSegmentId ?? "—"}</strong> ({run.currentDirection ?? "—"})
+              <span className="font-mono text-white">Run ID: {run.simulationRunId}</span>
+              <span className="text-white/70">
+                Segment: <strong className="text-white">{run.currentSegmentId ?? "—"}</strong> (
+                {run.currentDirection ?? "—"})
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-600">
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-white/80">
               <span>
                 Clock: {run.simulationTimeSeconds.toFixed(1)}s / {run.durationSeconds}s
               </span>
@@ -383,9 +383,9 @@ export default function LiveDemoControlRoom() {
               <span>Warnings: {run.warningCount}</span>
             </div>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
             <div
-              className="h-full rounded-full bg-[#2457d6] transition-all duration-300"
+              className="h-full rounded-full bg-[#e10600] transition-all duration-300"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -413,24 +413,25 @@ export default function LiveDemoControlRoom() {
               destination={session?.destination ?? null}
               destinationLabel={session?.destinationLabel}
               isSimulated
+              editorialTheme
               onSelectHazard={setSelectedHazard}
             />
           )}
 
           {/* Correlated Hazards & Approval Gate */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          <div className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-widest text-[#15120f]">
                 Correlated Hazards ({snapshot?.allHazards.length ?? 0})
               </h3>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[10px] text-[#6b645c]">
                 Real hazards require human approval; simulated runs auto-dispatch
               </span>
             </div>
 
-            {(!snapshot || snapshot.allHazards.length === 0) ? (
-              <p className="text-xs text-slate-500">
-                No hazards created yet. Start the simulation above to observe detection,
+            {!snapshot || snapshot.allHazards.length === 0 ? (
+              <p className="text-xs text-[#6b645c] rounded-xl bg-[#f7f5f1] p-4">
+                No hazards created yet. Click <strong>Run Live Demo</strong> to observe detection,
                 correlation, and directional filtering.
               </p>
             ) : (
@@ -440,36 +441,36 @@ export default function LiveDemoControlRoom() {
                   return (
                     <div
                       key={haz.hazardId}
-                      className={`rounded-lg border p-3 text-xs space-y-1.5 ${
+                      className={`rounded-xl border p-3.5 text-xs space-y-1.5 ${
                         isHighlighted
-                          ? "border-[#2457d6] bg-blue-50/40"
-                          : "border-slate-200 bg-slate-50/60"
+                          ? "border-[#e10600] bg-[#fff5f5]"
+                          : "border-[#15120f]/10 bg-[#f7f5f1]"
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-[#0b1d33]">{haz.title}</span>
+                        <span className="font-bold text-[#15120f]">{haz.title}</span>
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                            className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
                               haz.isSimulated
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-blue-100 text-[#2457d6]"
+                                ? "bg-[#15120f] text-white"
+                                : "bg-[#e10600] text-white"
                             }`}
                           >
                             {haz.isSimulated ? "SIMULATION" : "LIVE"}
                           </span>
-                          <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-700">
+                          <span className="rounded-full border border-[#15120f]/15 bg-white px-2 py-0.5 text-[9px] font-bold uppercase text-[#15120f]">
                             {haz.status.replaceAll("_", " ")}
                           </span>
                         </div>
                       </div>
-                      <p className="text-slate-600">{haz.summary}</p>
+                      <p className="text-[#3a342e]">{haz.summary}</p>
                       {haz.rejectionReason && (
-                        <p className="rounded bg-slate-200/70 px-2 py-1 text-[11px] font-medium text-slate-700">
+                        <p className="rounded-lg border border-[#15120f]/15 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#15120f]">
                           Filtered out: {haz.rejectionReason}
                         </p>
                       )}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] font-mono text-slate-500">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] font-mono text-[#6b645c]">
                         <span>
                           {haz.segmentId} ({haz.direction}) · {haz.observationCount} obs · conf{" "}
                           {haz.confidence.toFixed(2)}
@@ -480,7 +481,7 @@ export default function LiveDemoControlRoom() {
                               type="button"
                               disabled={busy}
                               onClick={() => void handleHazardDecision(haz.hazardId, "approve")}
-                              className="rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-emerald-700"
+                              className="rounded-full bg-[#e10600] px-3 py-1 text-[10px] font-bold text-white hover:bg-[#a30500]"
                             >
                               Approve &amp; Dispatch
                             </button>
@@ -490,7 +491,7 @@ export default function LiveDemoControlRoom() {
                               type="button"
                               disabled={busy}
                               onClick={() => void handleHazardDecision(haz.hazardId, "resolve")}
-                              className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100"
+                              className="rounded-full border border-[#15120f]/20 bg-white px-3 py-1 text-[10px] font-semibold text-[#15120f] hover:border-[#15120f]"
                             >
                               Resolve
                             </button>
@@ -509,30 +510,31 @@ export default function LiveDemoControlRoom() {
           <SystemTracePanel
             trace={snapshot?.trace ?? []}
             simulationRunId={run?.simulationRunId ?? null}
+            editorialTheme
           />
         </div>
       </div>
 
       {/* Dispatched Driver Warnings Summary */}
       {snapshot && snapshot.warnings.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-3">
+          <h3 className="text-[11px] font-bold uppercase tracking-widest text-[#15120f]">
             Route-Relevant Driver Warnings Dispatched ({snapshot.warnings.length})
           </h3>
           <div className="grid gap-2.5 md:grid-cols-2">
             {snapshot.warnings.map((w) => (
               <div
                 key={w.warningId}
-                className="rounded-lg border border-amber-300 bg-amber-50/60 p-3 text-xs space-y-1"
+                className="rounded-xl border-l-4 border-l-[#e10600] border border-[#e10600]/25 bg-[#fff6f5] p-3.5 text-xs space-y-1"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-[#0b1d33]">{w.headline}</span>
-                  <span className="rounded bg-amber-200/70 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-900">
+                  <span className="font-bold text-[#15120f]">{w.headline}</span>
+                  <span className="rounded-full bg-[#15120f] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
                     {w.deliveryStatus}
                   </span>
                 </div>
-                <p className="text-slate-700">{w.message}</p>
-                <p className="text-[10px] font-mono text-slate-600">
+                <p className="text-[#2d2722]">{w.message}</p>
+                <p className="text-[10px] font-mono text-[#6b645c]">
                   {w.segmentId} ({w.direction}) ·{" "}
                   {w.distanceAheadMeters !== null
                     ? `${(w.distanceAheadMeters / 1000).toFixed(2)} km ahead`

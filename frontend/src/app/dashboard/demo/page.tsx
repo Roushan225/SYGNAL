@@ -23,11 +23,14 @@ async function DemoPageContent() {
   return (
     <AppShell session={session} zones={zones} activePath="/dashboard/demo">
       <div className="space-y-5">
-        <header>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#0b1d33]">
+        <header className="border-b border-[#15120f]/10 pb-4">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-[#e10600]">
+            SYGNAL Control Room
+          </p>
+          <h1 className="mt-1 text-2xl md:text-3xl font-bold tracking-tight text-[#15120f]">
             Live Demo &amp; System Trace
           </h1>
-          <p className="text-xs text-slate-600">
+          <p className="mt-1 text-xs text-[#6b645c]">
             Run one coordinated backend simulation across driver navigation, camera observations,
             hazard correlation, route relevance, warnings, and the explanation timeline.
           </p>

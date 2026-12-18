@@ -693,6 +693,8 @@ export async function dispatchHazardToRelevantRoutes(
   }
 
   if (published.length === 0 && rejectedReasons.length > 0) {
+    hazard.rejectionReason = rejectedReasons[0];
+    await saveHazardIncident(hazard);
     await emitTrace({
       simulationRunId: runId,
       stage: "route_relevance_evaluated",
@@ -725,7 +727,11 @@ export async function refreshSessionWarnings(sessionId: string): Promise<void> {
     w.relevanceExplanation = evalRes.explanation;
     if (evalRes.status === "behind_driver") {
       w.status = "expired";
-      w.deliveryStatus = "expired";
+      // Keep original deliveryState if it was acknowledged so operators/drivers see it clearly
+      if (w.deliveryStatus !== "acknowledged") {
+        w.deliveryStatus = "expired";
+      }
+      await saveDriverWarning(w);
       publishDelivery(
         [
           `driver:${sessionId}`,

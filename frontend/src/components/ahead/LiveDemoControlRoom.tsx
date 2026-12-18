@@ -405,6 +405,11 @@ export default function LiveDemoControlRoom() {
               routePath={session?.routePath ?? []}
               vehiclePosition={run?.currentPosition ?? null}
               vehicleHeadingDeg={run?.currentHeadingDeg ?? 145}
+              vehicleLabel={
+                run
+                  ? `${run.currentSegmentId ?? "NH-XX"} · ${run.currentDirection ?? "SB"}`
+                  : undefined
+              }
               destination={session?.destination ?? null}
               destinationLabel={session?.destinationLabel}
               isSimulated
@@ -459,6 +464,11 @@ export default function LiveDemoControlRoom() {
                         </div>
                       </div>
                       <p className="text-slate-600">{haz.summary}</p>
+                      {haz.rejectionReason && (
+                        <p className="rounded bg-slate-200/70 px-2 py-1 text-[11px] font-medium text-slate-700">
+                          Filtered out: {haz.rejectionReason}
+                        </p>
+                      )}
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] font-mono text-slate-500">
                         <span>
                           {haz.segmentId} ({haz.direction}) · {haz.observationCount} obs · conf{" "}

@@ -31,11 +31,15 @@ export async function GET() {
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 10);
 
+  const observations = listObservations(runId, 60);
+  const lastAnalyzedAt = observations[0]?.observedAt ?? null;
+
   return NextResponse.json({
     activeRun,
     runs: recentRuns,
     session,
-    observations: listObservations(runId, 60),
+    observations,
+    lastAnalyzedAt,
     hazards: listHazards(runId),
     allHazards: listHazards(null),
     warnings: listWarnings({ runId }),

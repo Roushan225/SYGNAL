@@ -187,3 +187,62 @@ See [CREDITS.md](./CREDITS.md) for the full table. Summary:
 
 - **Technical Lead:** Dev Chalana
 - **Team Members:** Raunak Srivastava, Saima Akhtar, Roushan Kumar
+
+---
+
+## 14. AHEAD Operations Platform Setup (Next.js + Python OpenCV/YOLO + AWS RDS/S3)
+
+### Local Setup
+
+1. **Frontend (`frontend/`):**
+   ```bash
+   cd frontend
+   npm install
+   cp .env.example .env.local
+   ```
+   Fill in `OPENWEATHER_API_KEY`, `GROQ_API_KEY`, `NEXT_PUBLIC_MAPPLS_API_KEY`, and (optionally) `DATABASE_URL` + `AWS_*` in `frontend/.env.local`.
+
+2. **Python Computer Vision Backend (`backend/`):**
+   ```bash
+   python3 -m venv backend/.venv
+   backend/.venv/bin/pip install -r backend/requirements.txt
+   ```
+   On first run, `ultralytics` caches `yolov8n.pt` in `backend/models/yolov8n.pt` (ignored by git).
+
+3. **Run Locally:**
+   ```bash
+   cd frontend
+   npm run dev -- -p 3000
+   ```
+   Open `http://localhost:3000/login` and select a demo role (`admin@ahead.demo`, `zone-a@ahead.demo`, `zone-b@ahead.demo`, `responder@ahead.demo`, or `driver@ahead.demo`).
+
+### Environment Variables (`frontend/.env.example`)
+
+- `AHEAD_SESSION_SECRET` — HMAC signing secret for HTTP-only session cookies.
+- `NEXT_PUBLIC_AHEAD_DEMO_MODE` — Enables demo sign-in (`true` in development).
+- `NEXT_PUBLIC_MAPPLS_API_KEY` / `MAPPLS_REST_API_KEY` — Mappls Web Maps JS SDK v3.0 & REST keys.
+- `OPENWEATHER_API_KEY` / `AHEAD_WEATHER_TTL_SEC` — Server-side OpenWeather Current + Forecast API key.
+- `GROQ_API_KEY` / `GROQ_MODEL` — Server-side Groq SDK key and model (`openai/gpt-oss-120b`).
+- `DATABASE_URL` — Amazon RDS PostgreSQL connection string.
+- `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET` — Amazon S3 video storage.
+
+### AWS RDS PostgreSQL & S3 Setup
+
+1. Provision an Amazon RDS PostgreSQL 15+ instance and Amazon S3 bucket.
+2. Apply the schema and initial corridor seed:
+   ```bash
+   psql "$DATABASE_URL" -f backend/db/schema.sql
+   psql "$DATABASE_URL" -f backend/db/seed.sql
+   ```
+3. Add `DATABASE_URL` and `AWS_*` credentials to `frontend/.env.local` (never commit `.env.local`).
+
+### Key API Endpoints
+
+- `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`
+- `GET /api/ahead/weather/[zoneId]`, `POST /api/ahead/weather/[zoneId]/analyze`
+- `POST/GET/DELETE /api/ahead/cameras/[cameraId]/clip`
+- `POST/GET/PATCH /api/ahead/cameras/[cameraId]/analyze`
+- `GET /api/ahead/cameras/[cameraId]/evidence/[jobId]/[filename]`
+- `GET/POST /api/ahead/corridors`, `GET/POST/PATCH /api/ahead/corridors/[sessionId]`
+- `GET /api/ahead/map/search`, `GET /api/ahead/map/route`
+- `GET /api/ahead/driver/warnings`

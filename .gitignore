@@ -21,6 +21,7 @@ build/
 # aws / backend
 .aws-sam/
 .venv/
+backend/models/*.pt
 __pycache__/
 *.pyc
 dist/

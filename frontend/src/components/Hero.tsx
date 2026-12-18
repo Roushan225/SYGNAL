@@ -2,6 +2,7 @@
 
 import HeroPhone from "./HeroPhone";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import gsap from "gsap";
 import { navigateTo } from "@/lib/progress";
 import "./hero.css";
@@ -164,6 +165,9 @@ export default function Hero() {
               )}
             </svg>
           </button>
+          <Link href="/login" className="h-btn sm" style={{ background: "transparent", color: "var(--navy)", border: "1px solid var(--border)" }}>
+            Open AHEAD
+          </Link>
           <button type="button" className="h-btn sm" onClick={() => handleNav("story")}>
             Watch the demo
           </button>
@@ -175,6 +179,9 @@ export default function Hero() {
           {LINKS.map((l) => (
             <a key={l.id} href={`#${l.id}`} onClick={(e) => { e.preventDefault(); handleNav(l.id); }}>{l.label}</a>
           ))}
+          <Link href="/login" onClick={() => setMenuOpen(false)}>
+            Open AHEAD
+          </Link>
         </div>
       )}
 

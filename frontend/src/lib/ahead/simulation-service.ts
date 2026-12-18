@@ -482,9 +482,17 @@ export async function resetSimulation(params: {
 
 export async function getActiveOrLatestSimulation(): Promise<SimulationRun | null> {
   const state = getOperationsState();
+  const clock = getClock();
   if (state.activeRunId && state.runs.has(state.activeRunId)) {
     const run = state.runs.get(state.activeRunId)!;
-    if (run.status === "running") await tickRun(run.simulationRunId);
+    // Only catch up the clock on read if the server interval hasn't ticked recently,
+    // preventing GET -> SSE broadcast -> GET feedback loops.
+    const lastMs = clock.lastWallMs.get(run.simulationRunId) ?? 0;
+    if (run.status === "running" && (!clock.timer || Date.now() - lastMs > 1800)) {
+      await tickRun(run.simulationRunId);
+    } else if (run.status === "running" && !clock.timer) {
+      ensureClockRunning();
+    }
     return run;
   }
   const latest = Array.from(state.runs.values()).sort(
@@ -495,8 +503,12 @@ export async function getActiveOrLatestSimulation(): Promise<SimulationRun | nul
 
 export async function getSimulationById(runId: string): Promise<SimulationRun | null> {
   const state = getOperationsState();
+  const clock = getClock();
   const run = state.runs.get(runId);
   if (!run) return null;
-  if (run.status === "running") await tickRun(runId);
+  const lastMs = clock.lastWallMs.get(runId) ?? 0;
+  if (run.status === "running" && (!clock.timer || Date.now() - lastMs > 1800)) {
+    await tickRun(runId);
+  }
   return run;
 }

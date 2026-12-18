@@ -76,10 +76,19 @@ export default function LiveDemoControlRoom() {
     };
   }, []);
 
-  // Real-time SSE stream with bounded polling fallback
+  // Real-time SSE stream with bounded polling fallback & coalesced refresh
   useEffect(() => {
     let closed = false;
     let es: EventSource | null = null;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleRefresh = () => {
+      if (closed || refreshTimer) return;
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        if (!closed) void loadSnapshot();
+      }, 400);
+    };
 
     const startPolling = () => {
       setConnMode("polling");
@@ -101,7 +110,7 @@ export default function LiveDemoControlRoom() {
         }
       };
       es.onmessage = () => {
-        if (!closed) void loadSnapshot();
+        scheduleRefresh();
       };
       es.onerror = () => {
         if (!closed) startPolling();
@@ -113,6 +122,7 @@ export default function LiveDemoControlRoom() {
     return () => {
       closed = true;
       es?.close();
+      if (refreshTimer) clearTimeout(refreshTimer);
       if (pollRef.current) {
         clearInterval(pollRef.current);
         pollRef.current = null;

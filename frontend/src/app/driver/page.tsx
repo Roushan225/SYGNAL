@@ -29,8 +29,8 @@ export default function DriverPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#061120] p-8 text-sm text-slate-300">
-          Loading AHEAD Driver Navigation...
+        <div className="min-h-screen bg-[#f7f5f1] p-8 text-sm font-medium text-[#15120f]">
+          Loading SYGNAL Driver Navigation...
         </div>
       }
     >

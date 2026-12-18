@@ -24,6 +24,7 @@ interface CorridorVectorMapProps {
   destinationLabel?: string;
   isSimulated?: boolean;
   darkTheme?: boolean;
+  editorialTheme?: boolean;
   compact?: boolean;
   fullHeight?: boolean;
   onSelectHazard?: (hazard: HazardCandidateRecord) => void;
@@ -58,6 +59,7 @@ export default function CorridorVectorMap({
   destinationLabel,
   isSimulated = true,
   darkTheme = false,
+  editorialTheme = false,
   compact = false,
   fullHeight = false,
   onSelectHazard,
@@ -68,7 +70,6 @@ export default function CorridorVectorMap({
     title: string;
     subtitle: string;
     detail: string;
-    tone: "good" | "warn" | "danger" | "muted";
   } | null>(null);
 
   const bounds = useMemo(() => {
@@ -140,15 +141,28 @@ export default function CorridorVectorMap({
   );
 
   const mapplsKeySet = Boolean(process.env.NEXT_PUBLIC_MAPPLS_API_KEY?.trim());
-  const bgClass = darkTheme
-    ? "bg-[#081526] border-slate-800/90 text-slate-100"
-    : "bg-white border-slate-200 text-[#0b1d33]";
-  const svgBg = darkTheme ? "#081426" : "#eef2f6";
-  const gridStroke = darkTheme ? "rgba(51, 85, 130, 0.22)" : "rgba(148, 163, 184, 0.28)";
-
-  // River crossing visual anchor across Zone B centroid (27.898, 77.619)
   const riverAnchor = project(27.892, 77.624);
 
+  // Palette switches cleanly: editorial (red/black/white matching landing hero), dark, or light admin
+  const isEd = editorialTheme;
+  const bgClass = isEd
+    ? "bg-white border-[#15120f]/15 text-[#15120f] shadow-[0_12px_36px_rgba(21,18,15,0.06)]"
+    : darkTheme
+    ? "bg-[#081526] border-slate-800/90 text-slate-100"
+    : "bg-white border-slate-200 text-[#0b1d33]";
+  const toolbarClass = isEd
+    ? "border-[#15120f]/10 bg-[#f7f5f1] text-[#15120f]"
+    : darkTheme
+    ? "border-slate-800/90 bg-[#0b1d33]/95"
+    : "border-slate-200 bg-slate-50";
+  const svgBg = isEd ? "#f3efe8" : darkTheme ? "#081426" : "#eef2f6";
+  const gridStroke = isEd
+    ? "rgba(21, 18, 15, 0.065)"
+    : darkTheme
+    ? "rgba(51, 85, 130, 0.22)"
+    : "rgba(148, 163, 184, 0.28)";
+  const accentColor = isEd ? "#e10600" : "#2563eb";
+  const routeStroke = isEd ? "#15120f" : "#3b82f6";
   const heightClass = fullHeight
     ? "h-full min-h-[540px]"
     : compact
@@ -156,27 +170,35 @@ export default function CorridorVectorMap({
     : "h-[500px]";
 
   return (
-    <div className={`relative flex flex-col overflow-hidden rounded-xl border ${bgClass} ${fullHeight ? "h-full" : ""}`}>
-      {/* Compact Map Toolbar */}
+    <div
+      className={`relative flex flex-col overflow-hidden rounded-2xl border ${bgClass} ${
+        fullHeight ? "h-full" : ""
+      }`}
+    >
+      {/* Compact Toolbar */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-2 text-[11px] ${
-          darkTheme
-            ? "border-slate-800/90 bg-[#0b1d33]/95"
-            : "border-slate-200 bg-slate-50"
-        }`}
+        className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-[11px] ${toolbarClass}`}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold tracking-tight">NH-XX Highway Corridor</span>
+          <span className="font-bold tracking-tight">NH-XX Corridor</span>
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-              isSimulated
+            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+              isEd
+                ? isSimulated
+                  ? "bg-[#15120f] text-white"
+                  : "bg-[#e10600] text-white"
+                : isSimulated
                 ? "border border-amber-500/40 bg-amber-500/15 text-amber-400"
                 : "border border-emerald-500/40 bg-emerald-500/15 text-emerald-500"
             }`}
           >
             {isSimulated ? "SIMULATION" : "LIVE"}
           </span>
-          <span className={`hidden sm:inline text-[10px] ${darkTheme ? "text-slate-400" : "text-slate-500"}`}>
+          <span
+            className={`hidden sm:inline text-[10px] ${
+              isEd ? "text-[#6b645c]" : darkTheme ? "text-slate-400" : "text-slate-500"
+            }`}
+          >
             {mapplsKeySet
               ? "Mappls SDK configured"
               : "Offline Vector Corridor (Demo fallback)"}
@@ -187,11 +209,13 @@ export default function CorridorVectorMap({
           <button
             type="button"
             onClick={() => setShowOpposite((v) => !v)}
-            className={`rounded-md border px-2 py-1 text-[10px] font-semibold transition ${
-              showOpposite
+            className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
+              isEd
+                ? showOpposite
+                  ? "border-[#15120f] bg-[#15120f] text-white"
+                  : "border-[#15120f]/20 bg-white text-[#15120f]"
+                : showOpposite
                 ? "border-blue-500/50 bg-blue-500/15 text-blue-300"
-                : darkTheme
-                ? "border-slate-700 text-slate-400"
                 : "border-slate-300 text-slate-600"
             }`}
           >
@@ -201,9 +225,9 @@ export default function CorridorVectorMap({
             type="button"
             aria-label="Zoom out"
             onClick={() => setZoom((z) => Math.max(0.85, Number((z - 0.15).toFixed(2))))}
-            className={`rounded-md border px-2 py-1 text-[11px] font-bold ${
-              darkTheme
-                ? "border-slate-700 bg-slate-900/70 text-slate-200 hover:bg-slate-800"
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+              isEd
+                ? "border-[#15120f]/20 bg-white text-[#15120f] hover:border-[#15120f]"
                 : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
             }`}
           >
@@ -213,10 +237,10 @@ export default function CorridorVectorMap({
             type="button"
             aria-label="Reset zoom"
             onClick={() => setZoom(1)}
-            className={`rounded-md border px-2 py-1 text-[10px] font-mono ${
-              darkTheme
-                ? "border-slate-700 bg-slate-900/70 text-slate-300 hover:bg-slate-800"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+            className={`rounded-full border px-2.5 py-1 text-[10px] font-mono ${
+              isEd
+                ? "border-[#15120f]/20 bg-white text-[#15120f]"
+                : "border-slate-300 bg-white text-slate-700"
             }`}
           >
             {Math.round(zoom * 100)}%
@@ -225,9 +249,9 @@ export default function CorridorVectorMap({
             type="button"
             aria-label="Zoom in"
             onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
-            className={`rounded-md border px-2 py-1 text-[11px] font-bold ${
-              darkTheme
-                ? "border-slate-700 bg-slate-900/70 text-slate-200 hover:bg-slate-800"
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+              isEd
+                ? "border-[#15120f]/20 bg-white text-[#15120f] hover:border-[#15120f]"
                 : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
             }`}
           >
@@ -236,7 +260,7 @@ export default function CorridorVectorMap({
         </div>
       </div>
 
-      {/* Main Map Surface */}
+      {/* Map Surface */}
       <div className={`relative w-full flex-1 overflow-hidden ${heightClass}`}>
         <svg
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
@@ -247,21 +271,27 @@ export default function CorridorVectorMap({
           onClick={() => setSelectedInfo(null)}
         >
           <defs>
-            <pattern id="navGridMajor" width="90" height="90" patternUnits="userSpaceOnUse">
-              <path d="M 90 0 L 0 0 0 90" fill="none" stroke={gridStroke} strokeWidth="1" />
+            <pattern id="sygnalGrid" width="80" height="80" patternUnits="userSpaceOnUse">
+              <path d="M 80 0 L 0 0 0 80" fill="none" stroke={gridStroke} strokeWidth="1" />
             </pattern>
-            <radialGradient id="fogBankGrad" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(251, 191, 36, 0.28)" />
-              <stop offset="70%" stopColor="rgba(148, 163, 184, 0.14)" />
-              <stop offset="100%" stopColor="rgba(148, 163, 184, 0)" />
+            <radialGradient id="sygnalFogGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(225, 6, 0, 0.22)" />
+              <stop offset="60%" stopColor="rgba(225, 6, 0, 0.08)" />
+              <stop offset="100%" stopColor="rgba(225, 6, 0, 0)" />
             </radialGradient>
-            <radialGradient id="radarCone" cx="50%" cy="80%" r="70%">
-              <stop offset="0%" stopColor="rgba(59, 130, 246, 0.45)" />
-              <stop offset="100%" stopColor="rgba(59, 130, 246, 0)" />
+            <radialGradient id="sygnalCone" cx="50%" cy="85%" r="75%">
+              <stop
+                offset="0%"
+                stopColor={isEd ? "rgba(225, 6, 0, 0.40)" : "rgba(59, 130, 246, 0.45)"}
+              />
+              <stop
+                offset="100%"
+                stopColor={isEd ? "rgba(225, 6, 0, 0)" : "rgba(59, 130, 246, 0)"}
+              />
             </radialGradient>
           </defs>
 
-          <rect width={VIEW_W} height={VIEW_H} fill="url(#navGridMajor)" />
+          <rect width={VIEW_W} height={VIEW_H} fill="url(#sygnalGrid)" />
 
           <g
             transform={`translate(${VIEW_W / 2} ${VIEW_H / 2}) scale(${zoom}) translate(${
@@ -276,12 +306,12 @@ export default function CorridorVectorMap({
                 riverAnchor.y - 36
               }`}
               fill="none"
-              stroke={darkTheme ? "rgba(56, 189, 248, 0.16)" : "rgba(14, 165, 233, 0.25)"}
-              strokeWidth="22"
+              stroke={isEd ? "rgba(21, 18, 15, 0.07)" : "rgba(56, 189, 248, 0.16)"}
+              strokeWidth="20"
               strokeLinecap="round"
             />
 
-            {/* Zone regions */}
+            {/* Zones */}
             {zones.map((zone) => {
               if (!zone.polygon || zone.polygon.length < 3) return null;
               const pts = zone.polygon
@@ -297,43 +327,49 @@ export default function CorridorVectorMap({
                   <polygon
                     points={pts}
                     fill={
-                      isBasin
-                        ? darkTheme
-                          ? "rgba(245, 158, 11, 0.06)"
-                          : "rgba(245, 158, 11, 0.06)"
-                        : darkTheme
-                        ? "rgba(59, 130, 246, 0.03)"
+                      isEd
+                        ? isBasin
+                          ? "rgba(225, 6, 0, 0.045)"
+                          : "rgba(21, 18, 15, 0.015)"
+                        : isBasin
+                        ? "rgba(245, 158, 11, 0.06)"
                         : "rgba(59, 130, 246, 0.03)"
                     }
-                    stroke={darkTheme ? "rgba(148, 163, 184, 0.2)" : "rgba(100, 116, 139, 0.25)"}
-                    strokeDasharray="8 6"
+                    stroke={
+                      isEd
+                        ? isBasin
+                          ? "rgba(225, 6, 0, 0.30)"
+                          : "rgba(21, 18, 15, 0.18)"
+                        : "rgba(148, 163, 184, 0.25)"
+                    }
+                    strokeDasharray="7 5"
                     strokeWidth="1.2"
                   />
                   <text
                     x={c.x - 190}
                     y={c.y - 2}
                     fontSize="12"
-                    fontWeight="700"
-                    fill={darkTheme ? "#94a3b8" : "#475569"}
+                    fontWeight="800"
+                    fill={isEd ? "#15120f" : darkTheme ? "#94a3b8" : "#475569"}
                   >
                     {zone.name.split(" — ")[0]}
                   </text>
                   <text
                     x={c.x - 190}
-                    y={c.y + 14}
+                    y={c.y + 13}
                     fontSize="10"
                     fontFamily="monospace"
-                    fill={darkTheme ? "#64748b" : "#64748b"}
+                    fill={isEd ? "#6b645c" : "#64748b"}
                   >
                     {zone.corridorRange}
                   </text>
                   {isBasin && (
                     <text
                       x={c.x - 190}
-                      y={c.y + 29}
+                      y={c.y + 28}
                       fontSize="10"
-                      fontWeight="600"
-                      fill={darkTheme ? "#fbbf24" : "#b45309"}
+                      fontWeight="700"
+                      fill={isEd ? "#e10600" : "#b45309"}
                     >
                       Fog-prone basin
                     </text>
@@ -342,9 +378,13 @@ export default function CorridorVectorMap({
               );
             })}
 
-            {/* Atmospheric fog indicator overlay on affected segments */}
+            {/* Red atmospheric tail-light fog glow over active fog advisories */}
             {activeHazards
-              .filter((h) => h.hazardCategory === "fog_advisory" && h.direction.toLowerCase() === "southbound")
+              .filter(
+                (h) =>
+                  h.hazardCategory === "fog_advisory" &&
+                  h.direction.toLowerCase() === "southbound"
+              )
               .map((h) => {
                 const pt = project(h.lat, h.lng);
                 return (
@@ -352,14 +392,14 @@ export default function CorridorVectorMap({
                     key={`fog-${h.hazardId}`}
                     cx={pt.x - 10}
                     cy={pt.y}
-                    r="58"
-                    fill="url(#fogBankGrad)"
+                    r="64"
+                    fill="url(#sygnalFogGrad)"
                     style={{ pointerEvents: "none" }}
                   />
                 );
               })}
 
-            {/* Dual-carriageway expressway roadbed */}
+            {/* Dual-carriageway expressway */}
             {visibleSegments.map((seg) => {
               if (seg.coordinates.length < 2) return null;
               const isNorth = seg.direction.toLowerCase() === "northbound";
@@ -370,22 +410,23 @@ export default function CorridorVectorMap({
               );
               const shiftX = isNorth ? 14 : -10;
               const hasActiveHazard = activeHazards.some(
-                (h) => h.segmentId === seg.id && h.direction.toLowerCase() === seg.direction.toLowerCase()
+                (h) =>
+                  h.segmentId === seg.id &&
+                  h.direction.toLowerCase() === seg.direction.toLowerCase() &&
+                  !h.rejectionReason
               );
 
               return (
                 <g key={seg.id}>
-                  {/* Outer road casing */}
                   <line
                     x1={p1.x + shiftX}
                     y1={p1.y}
                     x2={p2.x + shiftX}
                     y2={p2.y}
-                    stroke={darkTheme ? "#16243a" : "#cbd5e1"}
-                    strokeWidth={isNorth ? 11 : 15}
+                    stroke={isEd ? "#ffffff" : darkTheme ? "#16243a" : "#cbd5e1"}
+                    strokeWidth={isNorth ? 12 : 17}
                     strokeLinecap="round"
                   />
-                  {/* Inner carriageway surface */}
                   <line
                     x1={p1.x + shiftX}
                     y1={p1.y}
@@ -393,40 +434,30 @@ export default function CorridorVectorMap({
                     y2={p2.y}
                     stroke={
                       hasActiveHazard
-                        ? isNorth
-                          ? "#78350f"
-                          : "#991b1b"
+                        ? "#e10600"
                         : isNorth
-                        ? darkTheme
-                          ? "#1e293b"
-                          : "#94a3b8"
-                        : darkTheme
-                        ? "#273a54"
-                        : "#64748b"
+                        ? isEd
+                          ? "#bfb8ae"
+                          : "#64748b"
+                        : isEd
+                        ? "#2b2622"
+                        : "#334155"
                     }
-                    strokeWidth={isNorth ? 7 : 11}
+                    strokeWidth={isNorth ? 7 : 12}
                     strokeLinecap="round"
                   />
-                  {/* Center lane dashed divider */}
                   <line
                     x1={p1.x + shiftX}
                     y1={p1.y}
                     x2={p2.x + shiftX}
                     y2={p2.y}
-                    stroke={
-                      isNorth
-                        ? darkTheme
-                          ? "rgba(148,163,184,0.35)"
-                          : "rgba(255,255,255,0.65)"
-                        : "rgba(255,255,255,0.45)"
-                    }
+                    stroke="rgba(255,255,255,0.55)"
                     strokeWidth="1.2"
-                    strokeDasharray={isNorth ? "6 7" : "8 8"}
+                    strokeDasharray={isNorth ? "5 7" : "8 8"}
                   />
-                  {/* Segment name pill on Southbound */}
                   {!isNorth && (
                     <g
-                      transform={`translate(${(p1.x + p2.x) / 2 - 74} ${
+                      transform={`translate(${(p1.x + p2.x) / 2 - 76} ${
                         (p1.y + p2.y) / 2 - 8
                       })`}
                     >
@@ -434,9 +465,9 @@ export default function CorridorVectorMap({
                         width="54"
                         height="16"
                         rx="4"
-                        fill={darkTheme ? "rgba(15,23,42,0.85)" : "rgba(255,255,255,0.92)"}
-                        stroke={darkTheme ? "#334155" : "#cbd5e1"}
-                        strokeWidth="0.8"
+                        fill={isEd ? "#ffffff" : darkTheme ? "rgba(15,23,42,0.85)" : "#ffffff"}
+                        stroke={isEd ? "rgba(21,18,15,0.22)" : "#cbd5e1"}
+                        strokeWidth="1"
                       />
                       <text
                         x="27"
@@ -445,7 +476,7 @@ export default function CorridorVectorMap({
                         fontSize="9"
                         fontFamily="monospace"
                         fontWeight="700"
-                        fill={darkTheme ? "#cbd5e1" : "#334155"}
+                        fill={isEd ? "#15120f" : "#334155"}
                       >
                         {seg.id} ↓
                       </text>
@@ -455,37 +486,28 @@ export default function CorridorVectorMap({
               );
             })}
 
-            {/* Active Driver Route Polyline */}
+            {/* Active Route Polyline */}
             {routePointsStr && (
               <>
                 <polyline
                   points={routePointsStr}
                   fill="none"
-                  stroke="#1d4ed8"
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  opacity="0.35"
-                />
-                <polyline
-                  points={routePointsStr}
-                  fill="none"
-                  stroke="#3b82f6"
-                  strokeWidth="5"
+                  stroke={routeStroke}
+                  strokeWidth="5.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <polyline
                   points={routePointsStr}
                   fill="none"
-                  stroke="#bfdbfe"
+                  stroke={isEd ? "#f7f5f1" : "#bfdbfe"}
                   strokeWidth="2"
-                  strokeDasharray="6 12"
+                  strokeDasharray="6 14"
                   strokeLinecap="round"
                 >
                   <animate
                     attributeName="stroke-dashoffset"
-                    values="36;0"
+                    values="40;0"
                     dur="1.4s"
                     repeatCount="indefinite"
                   />
@@ -496,13 +518,13 @@ export default function CorridorVectorMap({
             {/* Origin Marker */}
             {originPt && (
               <g transform={`translate(${originPt.x - 10} ${originPt.y})`}>
-                <circle r="7" fill="#0f172a" stroke="#60a5fa" strokeWidth="3" />
+                <circle r="7" fill="#ffffff" stroke="#15120f" strokeWidth="3.5" />
                 <text
                   x="16"
                   y="4"
                   fontSize="10"
-                  fontWeight="700"
-                  fill={darkTheme ? "#93c5fd" : "#1d4ed8"}
+                  fontWeight="800"
+                  fill={isEd ? "#15120f" : "#93c5fd"}
                 >
                   START · KM 10
                 </text>
@@ -516,14 +538,14 @@ export default function CorridorVectorMap({
               const pt = project(cam.lat, cam.lng);
               const x = pt.x + (isOpp ? 28 : -30);
               const y = pt.y;
-              const color =
+              const ringColor =
                 cam.connectionStatus === "offline"
-                  ? "#64748b"
+                  ? "#9ca3af"
                   : cam.connectionStatus === "stale" || cam.connectionStatus === "unreliable"
-                  ? "#f97316"
+                  ? "#e10600"
                   : cam.connectionStatus === "delayed"
-                  ? "#eab308"
-                  : "#10b981";
+                  ? "#d97706"
+                  : "#15120f";
               const shortId = cam.id.replace("cam-", "C").toUpperCase();
               const km = KM_LABELS[cam.id];
 
@@ -537,12 +559,6 @@ export default function CorridorVectorMap({
                       title: cam.name,
                       subtitle: `${cam.segmentId} · ${isOpp ? "Northbound (opposite)" : "Southbound"}`,
                       detail: `Status: ${cam.connectionStatus.toUpperCase()} · ${cam.reliabilityNote}`,
-                      tone:
-                        cam.connectionStatus === "online"
-                          ? "good"
-                          : cam.connectionStatus === "offline"
-                          ? "muted"
-                          : "warn",
                     });
                   }}
                 >
@@ -550,8 +566,8 @@ export default function CorridorVectorMap({
                     cx={x}
                     cy={y}
                     r="11"
-                    fill={darkTheme ? "#0b192c" : "#ffffff"}
-                    stroke={color}
+                    fill={isEd ? "#ffffff" : darkTheme ? "#0b192c" : "#ffffff"}
+                    stroke={isEd ? ringColor : cam.connectionStatus === "online" ? "#10b981" : "#f97316"}
                     strokeWidth="2.5"
                   />
                   <text
@@ -560,7 +576,7 @@ export default function CorridorVectorMap({
                     textAnchor="middle"
                     fontSize="8"
                     fontWeight="800"
-                    fill={darkTheme ? "#f8fafc" : "#0f172a"}
+                    fill={isEd ? "#15120f" : darkTheme ? "#f8fafc" : "#0f172a"}
                   >
                     {shortId}
                   </text>
@@ -571,8 +587,8 @@ export default function CorridorVectorMap({
                       textAnchor="end"
                       fontSize="9"
                       fontFamily="monospace"
-                      fontWeight="600"
-                      fill={darkTheme ? "#64748b" : "#475569"}
+                      fontWeight="700"
+                      fill={isEd ? "#6b645c" : "#475569"}
                     >
                       {km}
                     </text>
@@ -581,20 +597,14 @@ export default function CorridorVectorMap({
               );
             })}
 
-            {/* Active Hazards (pulse + crisp icon badge) */}
+            {/* Active Hazards */}
             {activeHazards.map((haz) => {
               const isOpp = haz.direction.toLowerCase() === "northbound";
               const pt = project(haz.lat, haz.lng);
               const x = pt.x + (isOpp ? 52 : -10);
               const y = pt.y;
               const isRejected = Boolean(haz.rejectionReason);
-              const color = isRejected
-                ? "#64748b"
-                : haz.severity === "high"
-                ? "#ef4444"
-                : haz.severity === "warning"
-                ? "#f59e0b"
-                : "#3b82f6";
+              const color = isRejected ? "#6b645c" : "#e10600";
 
               return (
                 <g
@@ -611,22 +621,21 @@ export default function CorridorVectorMap({
                       detail: isRejected
                         ? haz.rejectionReason ?? "Not route-relevant"
                         : `${haz.summary} (Confidence ${haz.confidence.toFixed(2)}, ${haz.observationCount} obs)`,
-                      tone: isRejected ? "muted" : haz.severity === "high" ? "danger" : "warn",
                     });
                   }}
                 >
                   {!isRejected && (
-                    <circle cx={x} cy={y} r="22" fill={color} opacity="0.2">
+                    <circle cx={x} cy={y} r="24" fill={color} opacity="0.22">
                       <animate
                         attributeName="r"
-                        values="14;28;14"
-                        dur="2.2s"
+                        values="14;32;14"
+                        dur="2.1s"
                         repeatCount="indefinite"
                       />
                       <animate
                         attributeName="opacity"
-                        values="0.35;0.05;0.35"
-                        dur="2.2s"
+                        values="0.38;0.04;0.38"
+                        dur="2.1s"
                         repeatCount="indefinite"
                       />
                     </circle>
@@ -653,9 +662,9 @@ export default function CorridorVectorMap({
                     <text
                       x={x + 18}
                       y={y + 3}
-                      fontSize="9"
+                      fontSize="9.5"
                       fontWeight="700"
-                      fill={darkTheme ? "#94a3b8" : "#475569"}
+                      fill={isEd ? "#6b645c" : "#94a3b8"}
                     >
                       Opp. lane (ignored)
                     </text>
@@ -667,20 +676,21 @@ export default function CorridorVectorMap({
             {/* Destination Pin */}
             {destPt && (
               <g transform={`translate(${destPt.x - 10} ${destPt.y})`}>
-                <circle r="10" fill="#10b981" stroke="#ffffff" strokeWidth="3" />
+                <circle r="10" fill={isEd ? "#15120f" : "#10b981"} stroke="#ffffff" strokeWidth="3" />
+                <circle r="3.5" fill={isEd ? "#e10600" : "#ffffff"} />
                 <text
                   x="16"
                   y="4"
                   fontSize="11"
-                  fontWeight="700"
-                  fill={darkTheme ? "#6ee7b7" : "#047857"}
+                  fontWeight="800"
+                  fill={isEd ? "#15120f" : "#047857"}
                 >
                   {destinationLabel ?? "Destination"}
                 </text>
               </g>
             )}
 
-            {/* Prominent Moving Vehicle Navigation Puck (smooth CSS transition synced to backend clock) */}
+            {/* Prominent Moving Vehicle Navigation Puck */}
             {vehiclePt && (
               <g
                 style={{
@@ -689,29 +699,33 @@ export default function CorridorVectorMap({
                 }}
               >
                 <g transform={`rotate(${vehicleHeadingDeg ?? 145})`}>
-                  {/* Forward visibility/navigation cone */}
-                  <path d="M 0 0 L -22 -42 A 46 46 0 0 1 22 -42 Z" fill="url(#radarCone)" />
-                  <circle r="20" fill="rgba(59, 130, 246, 0.25)" />
-                  <circle r="13" fill="#2563eb" stroke="#ffffff" strokeWidth="3" />
+                  <path d="M 0 0 L -24 -44 A 48 48 0 0 1 24 -44 Z" fill="url(#sygnalCone)" />
+                  <circle r="20" fill={isEd ? "rgba(225,6,0,0.14)" : "rgba(59,130,246,0.25)"} />
+                  <circle
+                    r="13"
+                    fill={accentColor}
+                    stroke="#ffffff"
+                    strokeWidth="3"
+                  />
                   <polygon points="0,-8 6,6 0,3 -6,6" fill="#ffffff" />
                 </g>
                 {vehicleLabel && (
                   <g transform="translate(22 -12)">
                     <rect
-                      width="92"
-                      height="20"
-                      rx="5"
-                      fill="rgba(15, 23, 42, 0.92)"
-                      stroke="#3b82f6"
-                      strokeWidth="1"
+                      width="102"
+                      height="21"
+                      rx="10"
+                      fill="#15120f"
+                      stroke="#ffffff"
+                      strokeWidth="1.2"
                     />
                     <text
-                      x="46"
-                      y="13.5"
+                      x="51"
+                      y="14"
                       textAnchor="middle"
                       fontSize="9.5"
                       fontWeight="700"
-                      fill="#dbeafe"
+                      fill="#f7f5f1"
                     >
                       {vehicleLabel}
                     </text>
@@ -724,48 +738,54 @@ export default function CorridorVectorMap({
 
         {/* Click-to-inspect Popup */}
         {selectedInfo && (
-          <div className="absolute top-3 right-3 z-20 max-w-xs rounded-xl border border-slate-700 bg-[#0b1d33]/95 p-3 text-xs text-white shadow-xl backdrop-blur">
+          <div
+            className={`absolute top-3 right-3 z-20 max-w-xs rounded-xl border p-3.5 text-xs shadow-xl ${
+              isEd
+                ? "border-[#15120f] bg-[#15120f] text-white"
+                : "border-slate-700 bg-[#0b1d33]/95 text-white"
+            }`}
+          >
             <div className="flex items-start justify-between gap-2">
               <p className="font-semibold leading-snug">{selectedInfo.title}</p>
               <button
                 type="button"
                 aria-label="Close details"
                 onClick={() => setSelectedInfo(null)}
-                className="text-slate-400 hover:text-white"
+                className="text-white/60 hover:text-white"
               >
                 ×
               </button>
             </div>
-            <p className="mt-0.5 text-[10px] font-mono text-blue-300">{selectedInfo.subtitle}</p>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">{selectedInfo.detail}</p>
+            <p className={`mt-0.5 text-[10px] font-mono ${isEd ? "text-[#ff6b66]" : "text-blue-300"}`}>
+              {selectedInfo.subtitle}
+            </p>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-white/80">
+              {selectedInfo.detail}
+            </p>
           </div>
         )}
 
-        {/* Compact Legend */}
+        {/* Editorial Legend */}
         <div
-          className={`absolute bottom-3 left-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-1.5 text-[10px] font-medium shadow-md backdrop-blur ${
-            darkTheme
+          className={`absolute bottom-3 left-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full border px-3.5 py-1.5 text-[10px] font-semibold shadow-sm backdrop-blur ${
+            isEd
+              ? "border-[#15120f]/15 bg-white/95 text-[#15120f]"
+              : darkTheme
               ? "border-slate-700/80 bg-[#0b1d33]/90 text-slate-200"
               : "border-slate-200 bg-white/95 text-slate-700"
           }`}
         >
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-4 rounded-full bg-blue-500" /> Route
+            <span className={`h-2 w-4 rounded-full ${isEd ? "bg-[#15120f]" : "bg-blue-500"}`} /> Route
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-600 ring-2 ring-white" /> Vehicle
+            <span className={`h-2.5 w-2.5 rounded-full ${isEd ? "bg-[#e10600]" : "bg-blue-600"} ring-2 ring-white`} /> Vehicle
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" /> Fresh Cam
+            <span className="h-2.5 w-2.5 rounded-full bg-[#e10600]" /> Hazard
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-orange-500" /> Stale
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-red-500" /> Hazard
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-500" /> Filtered (Opp.)
+            <span className="h-2.5 w-2.5 rounded-full bg-[#6b645c]" /> Opp. Ignored
           </span>
         </div>
       </div>

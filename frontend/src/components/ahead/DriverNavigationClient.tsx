@@ -84,7 +84,16 @@ export default function DriverNavigationClient({
   useEffect(() => {
     let closed = false;
     let poll: ReturnType<typeof setInterval> | null = null;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     let es: EventSource | null = null;
+
+    const scheduleSync = () => {
+      if (closed || refreshTimer) return;
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        if (!closed) void syncFromServer();
+      }, 400);
+    };
 
     fetch("/api/ahead/demo/runs", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -130,7 +139,7 @@ export default function DriverNavigationClient({
         }
       };
       es.onmessage = () => {
-        if (!closed) void syncFromServer();
+        scheduleSync();
       };
       es.onerror = () => {
         if (!closed) startPoll();
@@ -143,6 +152,7 @@ export default function DriverNavigationClient({
       closed = true;
       es?.close();
       if (poll) clearInterval(poll);
+      if (refreshTimer) clearTimeout(refreshTimer);
     };
   }, [syncFromServer, locationMode]);
 
@@ -337,6 +347,8 @@ export default function DriverNavigationClient({
         return;
       }
       await syncFromServer();
+    } catch {
+      setError("Network error while starting demo. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -345,24 +357,40 @@ export default function DriverNavigationClient({
   async function handleSimControl(action: "pause" | "resume" | "stop" | "reset") {
     if (!activeRun) return;
     setBusy(true);
+    setError(null);
     try {
-      await fetch(
+      const res = await fetch(
         `/api/ahead/demo/runs/${encodeURIComponent(activeRun.simulationRunId)}/${action}`,
-        { method: "POST" }
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }
       );
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? `Action "${action}" failed (HTTP ${res.status}).`);
+        return;
+      }
       await syncFromServer();
+    } catch {
+      setError(`Could not reach server to ${action} simulation. Please retry.`);
     } finally {
       setBusy(false);
     }
   }
 
   async function handleAcknowledge(warningId: string) {
-    await fetch("/api/ahead/navigation/warnings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ warningId }),
-    });
-    await syncFromServer();
+    try {
+      await fetch("/api/ahead/navigation/warnings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ warningId }),
+      });
+      await syncFromServer();
+    } catch {
+      setError("Could not acknowledge warning. Please retry.");
+    }
   }
 
   const displayedRoutePath: GeoCoord[] =

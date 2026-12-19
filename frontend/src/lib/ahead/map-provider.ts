@@ -9,11 +9,51 @@ export interface MapSearchResult {
   provider: "mappls" | "nominatim_osm";
 }
 
+export interface RouteStep {
+  index: number;
+  instruction: string;
+  roadName: string;
+  maneuverType: string;
+  modifier: string | null;
+  distanceMeters: number;
+  durationSeconds: number;
+  location: [number, number]; // [lat, lng] in WGS84
+}
+
+export interface RouteWeatherCheckpoint {
+  label: string;
+  lat: number;
+  lng: number;
+  distanceAheadMeters: number;
+  observedAt: string | null;
+  temperatureC: number | null;
+  humidityPct: number | null;
+  visibilityMeters: number | null;
+  windSpeedKmh: number | null;
+  precipitationMm: number | null;
+  weatherCode: number | null;
+  conditionLabel: string;
+  fogDetected: boolean;
+  severity: "none" | "advisory" | "warning" | "high";
+  headline: string | null;
+  recommendedAction: string | null;
+}
+
+export interface RouteWeatherSummary {
+  source: "Open-Meteo (Live)";
+  fetchedAt: string;
+  cached: boolean;
+  checkpoints: RouteWeatherCheckpoint[];
+  worstCheckpoint: RouteWeatherCheckpoint | null;
+  hasActiveAlert: boolean;
+}
+
 export interface MapRouteResult {
-  provider: "mappls" | "osrm" | "straight_line_fallback";
+  provider: "mappls" | "osrm" | "corridor_graph" | "straight_line_fallback";
   distanceMeters: number | null;
   durationSeconds: number | null;
   coordinates: [number, number][]; // [lat, lng] in WGS84
+  steps?: RouteStep[];
   warning?: string | null;
 }
 

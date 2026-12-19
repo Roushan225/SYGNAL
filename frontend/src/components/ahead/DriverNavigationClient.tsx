@@ -1442,6 +1442,7 @@ export default function DriverNavigationClient({
                 routePath={displayedRoutePath}
                 alternateRoutes={alternateRoutes}
                 safeStops={showSafeStopsPanel ? safeStopsData?.stops ?? [] : []}
+                weatherChip={liveWeather?.worstCheckpoint ?? null}
                 vehiclePosition={vehiclePos}
                 vehicleHeadingDeg={vehicleHeading}
                 vehicleLabel={
@@ -1614,7 +1615,7 @@ export default function DriverNavigationClient({
             )}
 
             {/* Floating Simulation Control Pill */}
-            <div className="absolute bottom-14 sm:bottom-3 right-3 z-[460] flex flex-wrap items-center gap-2 rounded-full border border-[#15120f]/15 bg-white/95 px-3 py-2 shadow-[0_14px_34px_rgba(21,18,15,0.16)] backdrop-blur">
+            <div className="absolute bottom-16 sm:bottom-8 right-3 z-[460] flex flex-wrap items-center gap-2 rounded-full border border-[#15120f]/15 bg-white/95 px-3 py-2 shadow-[0_14px_34px_rgba(21,18,15,0.16)] backdrop-blur">
               <select
                 aria-label="Simulation scenario"
                 value={selectedScenarioId}

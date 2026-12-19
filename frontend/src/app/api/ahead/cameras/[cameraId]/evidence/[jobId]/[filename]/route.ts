@@ -43,6 +43,27 @@ export async function GET(
       },
     });
   } catch {
+    const remoteUrl = process.env.VIDEO_ANALYSIS_API_URL?.trim()?.replace(/\/$/, "");
+    if (remoteUrl) {
+      const apiKey = process.env.VIDEO_API_KEY?.trim();
+      const response = await fetch(
+        `${remoteUrl}/api/video/jobs/${encodeURIComponent(safeId(jobId))}/evidence/${encodeURIComponent(cleanName)}`,
+        {
+          headers: apiKey ? { "X-Video-API-Key": apiKey } : {},
+          cache: "no-store",
+        }
+      );
+      if (response.ok) {
+        const bytes = await response.arrayBuffer();
+        return new NextResponse(bytes, {
+          status: 200,
+          headers: {
+            "Content-Type": "image/jpeg",
+            "Cache-Control": "private, max-age=3600",
+          },
+        });
+      }
+    }
     return NextResponse.json({ error: "Evidence file missing." }, { status: 404 });
   }
 }

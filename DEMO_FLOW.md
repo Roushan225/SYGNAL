@@ -78,3 +78,9 @@ Each step shows a short line of text saying what is happening, with the logo of 
 - Ask before sending any Telegram message.
 - `frontend/.env.local` (secrets) and the local AWS profile `sygnal` are not in git, so live Lambda, Telegram and database calls will not work in the cloud as is. Never put secrets in chat or git.
 - Parked: trees and road look flat (Dev will plan the fix). Sound and smoothness not checked by ear or hand.
+
+## Direct phone notification (idea to pick up, not built)
+Dev wants the warning to arrive as a normal phone notification, free, and the demo should not mention Telegram (this replaces the Telegram lines above).
+- **ntfy** (ntfy.sh): least setup. Install the ntfy app on the phone, subscribe to a topic; n8n or the Lambda sends one HTTP request. Anyone who knows the topic name can read it, so use a long random one and keep it out of git.
+- **Firebase Cloud Messaging**: free, but needs an app or web page on the phone that registers for notifications. More work.
+- Check current free limits before relying on either. Today's working alert is still Telegram.

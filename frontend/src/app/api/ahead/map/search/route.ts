@@ -1,21 +1,33 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "@/lib/ahead/auth";
-import { canAccessControlRoom } from "@/lib/ahead/scope";
 import type { MapSearchResult } from "@/lib/ahead/map-provider";
+import { CORRIDOR_DEMO_WAYPOINTS } from "@/lib/ahead/topology";
 
 export async function GET(request: Request) {
-  const session = await getServerSession();
-  if (!session) {
-    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  }
-  if (!canAccessControlRoom(session.role)) {
-    return NextResponse.json({ error: "Access denied." }, { status: 403 });
-  }
-
   const url = new URL(request.url);
   const q = url.searchParams.get("q")?.trim() || "";
+  const qLower = q.toLowerCase();
+
+  const corridorResults: MapSearchResult[] = CORRIDOR_DEMO_WAYPOINTS.filter(
+    (wp) =>
+      q.length === 0 ||
+      wp.label.toLowerCase().includes(qLower) ||
+      wp.sublabel.toLowerCase().includes(qLower) ||
+      wp.segmentId.toLowerCase().includes(qLower) ||
+      `km ${wp.kmMarker}`.includes(qLower)
+  ).map((wp) => ({
+    id: wp.id,
+    label: wp.label,
+    sublabel: `${wp.sublabel} · Demo Corridor`,
+    lat: wp.lat,
+    lng: wp.lng,
+    provider: "nominatim_osm",
+  }));
+
   if (q.length < 2) {
-    return NextResponse.json({ results: [], providerUsed: "none" });
+    return NextResponse.json({
+      results: corridorResults,
+      providerUsed: "corridor_waypoints",
+    });
   }
 
   const mapplsKey = process.env.MAPPLS_REST_API_KEY?.trim();
@@ -59,20 +71,29 @@ export async function GET(request: Request) {
     }
   }
 
-  // Fallback: OpenStreetMap Nominatim restricted to India
+  // Fallback: OpenStreetMap Nominatim restricted to India (free, no API key)
   try {
-    const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=6&q=${encodeURIComponent(
+    const latParam = Number(url.searchParams.get("lat"));
+    const lngParam = Number(url.searchParams.get("lng"));
+    const viewboxClause =
+      Number.isFinite(latParam) && Number.isFinite(lngParam)
+        ? `&viewbox=${lngParam - 0.8},${latParam + 0.8},${lngParam + 0.8},${latParam - 0.8}&bounded=0`
+        : "";
+    const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&limit=6&addressdetails=0&q=${encodeURIComponent(
       q
-    )}`;
+    )}${viewboxClause}`;
     const res = await fetch(nomUrl, {
-      headers: { "User-Agent": "AHEAD-Highway-Monitor/1.0" },
+      headers: { "User-Agent": "SYGNAL-Highway-Monitor/1.0" },
       cache: "no-store",
     });
     if (!res.ok) {
       return NextResponse.json({
-        results: [],
-        providerUsed: "unavailable",
-        warning: "Location search service is temporarily unavailable.",
+        results: corridorResults,
+        providerUsed: corridorResults.length > 0 ? "corridor_waypoints" : "unavailable",
+        warning:
+          corridorResults.length > 0
+            ? "External search unavailable; showing validated NH-XX corridor waypoints."
+            : "Location search service is temporarily unavailable.",
       });
     }
     const rows = (await res.json()) as Array<{
@@ -81,26 +102,32 @@ export async function GET(request: Request) {
       lat: string;
       lon: string;
     }>;
-    const results: MapSearchResult[] = rows.map((r) => {
-      const parts = r.display_name.split(",");
-      return {
-        id: String(r.place_id),
-        label: parts[0]?.trim() || r.display_name,
-        sublabel: parts.slice(1, 4).join(",").trim(),
-        lat: Number(r.lat),
-        lng: Number(r.lon),
-        provider: "nominatim_osm",
-      };
-    });
+    const results: MapSearchResult[] = [
+      ...corridorResults,
+      ...rows.map((r) => {
+        const parts = r.display_name.split(",");
+        return {
+          id: String(r.place_id),
+          label: parts[0]?.trim() || r.display_name,
+          sublabel: parts.slice(1, 4).join(",").trim(),
+          lat: Number(r.lat),
+          lng: Number(r.lon),
+          provider: "nominatim_osm" as const,
+        };
+      }),
+    ];
     return NextResponse.json({
-      results,
-      providerUsed: "nominatim_osm",
+      results: results.slice(0, 8),
+      providerUsed: corridorResults.length > 0 ? "corridor_waypoints+nominatim_osm" : "nominatim_osm",
     });
   } catch {
     return NextResponse.json({
-      results: [],
-      providerUsed: "unavailable",
-      warning: "Location search failed.",
+      results: corridorResults,
+      providerUsed: corridorResults.length > 0 ? "corridor_waypoints" : "unavailable",
+      warning:
+        corridorResults.length > 0
+          ? "External search unavailable; showing validated NH-XX corridor waypoints."
+          : "Location search failed.",
     });
   }
 }

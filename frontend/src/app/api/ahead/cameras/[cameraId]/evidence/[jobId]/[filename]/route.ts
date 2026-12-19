@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/ahead/auth";
+import { isDatabaseConfigured } from "@/lib/ahead/db";
+import { getJobFromStore } from "@/lib/ahead/repository";
 import { canAccessCamera } from "@/lib/ahead/scope";
 import { JOBS_DIR, readJob, safeId } from "@/lib/ahead/video-storage";
 
@@ -21,7 +23,9 @@ export async function GET(
     return NextResponse.json({ error: "Access denied for this camera." }, { status: 403 });
   }
 
-  const job = await readJob(jobId);
+  const job =
+    (await readJob(jobId)) ??
+    (isDatabaseConfigured() ? await getJobFromStore(jobId) : null);
   if (!job || job.cameraId !== safeId(cameraId)) {
     return NextResponse.json({ error: "Evidence frame not found." }, { status: 404 });
   }

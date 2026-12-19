@@ -13,6 +13,7 @@ import {
   getCameraById,
   getJobFromStore,
   getLatestCameraJobFromStore,
+  getLatestClipFromDb,
   persistJobToStore,
   recordAuditToStore,
 } from "@/lib/ahead/repository";
@@ -126,7 +127,9 @@ export async function POST(
   }
 
   const id = safeId(cameraId);
-  const clip = await readClipMetadata(id);
+  const clip =
+    (isDatabaseConfigured() ? await getLatestClipFromDb(id) : null) ??
+    (await readClipMetadata(id));
   if (!clip) {
     return NextResponse.json(
       { error: "Upload a video clip before starting analysis." },

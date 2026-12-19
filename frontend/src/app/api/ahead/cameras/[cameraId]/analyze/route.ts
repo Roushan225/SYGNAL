@@ -6,6 +6,10 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/ahead/auth";
 import { isDatabaseConfigured } from "@/lib/ahead/db";
 import {
+  getClipFromS3,
+  isS3Configured,
+} from "@/lib/ahead/s3";
+import {
   getCameraById,
   getJobFromStore,
   getLatestCameraJobFromStore,
@@ -39,6 +43,16 @@ function resolveBackendPaths() {
   return { pythonBin, scriptPath, modelPath };
 }
 
+function getRemoteAnalysisUrl(): string | null {
+  const baseUrl = process.env.VIDEO_ANALYSIS_API_URL?.trim();
+  return baseUrl ? baseUrl.replace(/\/$/, "") : null;
+}
+
+function getRemoteAnalysisHeaders(): Record<string, string> {
+  const apiKey = process.env.VIDEO_API_KEY?.trim();
+  return apiKey ? { "X-Video-API-Key": apiKey } : {};
+}
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ cameraId: string }> }
@@ -61,7 +75,26 @@ export async function GET(
       ? await getJobFromStore(jobId)
       : await getLatestCameraJobFromStore(cameraId);
     if (dbJob && (dbJob.status === "queued" || dbJob.status === "processing")) {
-      job = (await readJob(dbJob.jobId)) ?? dbJob;
+      const remoteUrl = getRemoteAnalysisUrl();
+      if (remoteUrl) {
+        try {
+          const response = await fetch(`${remoteUrl}/api/video/jobs/${encodeURIComponent(dbJob.jobId)}`, {
+            headers: getRemoteAnalysisHeaders(),
+            cache: "no-store",
+          });
+          if (response.ok) {
+            const payload = (await response.json()) as { job?: VideoAnalysisJob };
+            if (payload.job) {
+              job = payload.job;
+              await persistJobToStore(payload.job);
+            }
+          }
+        } catch {
+          job = (await readJob(dbJob.jobId)) ?? dbJob;
+        }
+      } else {
+        job = (await readJob(dbJob.jobId)) ?? dbJob;
+      }
     } else {
       job = dbJob;
     }
@@ -101,8 +134,9 @@ export async function POST(
     );
   }
 
+  const remoteUrl = getRemoteAnalysisUrl();
   const clipPath = getClipFilePath(clip);
-  if (!fs.existsSync(clipPath)) {
+  if (!remoteUrl && !fs.existsSync(clipPath)) {
     return NextResponse.json(
       { error: "Uploaded video file is missing on server. Please upload it again." },
       { status: 404 }
@@ -131,10 +165,10 @@ export async function POST(
   }
 
   const { pythonBin, scriptPath, modelPath } = resolveBackendPaths();
-  if (
+  if (!remoteUrl && (
     !fs.existsSync(/*turbopackIgnore: true*/ pythonBin) ||
     !fs.existsSync(/*turbopackIgnore: true*/ scriptPath)
-  ) {
+  )) {
     return NextResponse.json(
       {
         error:
@@ -176,6 +210,59 @@ export async function POST(
   await writeJob(job);
   await persistJobToStore(job);
   await setLatestJobForCamera(id, jobId);
+
+  if (remoteUrl) {
+    try {
+      let bytes: Buffer;
+      if (clip.storageBackend === "s3" && clip.s3Key && isS3Configured()) {
+        bytes = await getClipFromS3(clip.s3Key);
+      } else if (fs.existsSync(clipPath)) {
+        bytes = await fs.promises.readFile(clipPath);
+      } else {
+        throw new Error("Uploaded video file is missing on the server.");
+      }
+
+      const formData = new FormData();
+      formData.append("job_id", jobId);
+      formData.append("camera_id", id);
+      formData.append("clip_file_name", clip.fileName);
+      formData.append("recording_timestamp", job.recordingTimestamp || clip.uploadedAt);
+      if (calibrationMpp !== null) {
+        formData.append("calibration_mpp", String(calibrationMpp));
+      }
+      formData.append(
+        "clip",
+        new Blob([new Uint8Array(bytes)], { type: clip.mimeType }),
+        clip.storedFileName || clip.fileName
+      );
+
+      const response = await fetch(`${remoteUrl}/api/video/analyze`, {
+        method: "POST",
+        headers: getRemoteAnalysisHeaders(),
+        body: formData,
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({ detail: "Remote analysis request failed." }));
+        throw new Error(typeof payload.detail === "string" ? payload.detail : "Remote analysis request failed.");
+      }
+      const payload = (await response.json()) as { job: VideoAnalysisJob };
+      await writeJob(payload.job);
+      await persistJobToStore(payload.job);
+      await setLatestJobForCamera(id, jobId);
+      return NextResponse.json({ job: payload.job }, { status: 202 });
+    } catch (error) {
+      const failedJob: VideoAnalysisJob = {
+        ...job,
+        status: "failed",
+        finishedAt: new Date().toISOString(),
+        error: "Could not submit video analysis to the remote backend.",
+        technicalError: error instanceof Error ? error.message : "Remote backend request failed.",
+      };
+      await writeJob(failedJob);
+      await persistJobToStore(failedJob);
+      return NextResponse.json({ job: failedJob }, { status: 502 });
+    }
+  }
 
   const workerArgs = [
     scriptPath,

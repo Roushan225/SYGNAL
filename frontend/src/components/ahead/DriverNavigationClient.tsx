@@ -11,6 +11,8 @@ import type {
   RouteStep,
   RouteWeatherCheckpoint,
   RouteWeatherSummary,
+  SafeStop,
+  SafeStopsResponse,
 } from "@/lib/ahead/map-provider";
 import type {
   Camera,
@@ -263,12 +265,16 @@ export default function DriverNavigationClient({
   const [searching, setSearching] = useState(false);
   const [selectedDest, setSelectedDest] = useState<MapSearchResult | null>(null);
   const [routeResult, setRouteResult] = useState<MapRouteResult | null>(null);
+  const [alternateRoutes, setAlternateRoutes] = useState<MapRouteResult[]>([]);
   const [routeProviderUsed, setRouteProviderUsed] = useState<string | null>(null);
   const [routeNote, setRouteNote] = useState<string | null>(null);
   const [liveWeather, setLiveWeather] = useState<RouteWeatherSummary | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherError, setWeatherError] = useState<string | null>(null);
   const [dismissedWeatherKey, setDismissedWeatherKey] = useState<string | null>(null);
+  const [safeStopsData, setSafeStopsData] = useState<SafeStopsResponse | null>(null);
+  const [safeStopsLoading, setSafeStopsLoading] = useState(false);
+  const [showSafeStopsPanel, setShowSafeStopsPanel] = useState(false);
 
   const [locationMode, setLocationMode] = useState<"simulation" | "live">("simulation");
   const [isNavigating, setIsNavigating] = useState(false);
@@ -527,6 +533,7 @@ export default function DriverNavigationClient({
         );
         const data = (await res.json()) as {
           route?: MapRouteResult;
+          alternatives?: MapRouteResult[];
           routeProviderUsed?: string;
           error?: string;
         };
@@ -535,6 +542,7 @@ export default function DriverNavigationClient({
           return;
         }
         setRouteResult(data.route);
+        setAlternateRoutes(data.alternatives ?? []);
         setRouteProviderUsed(data.routeProviderUsed ?? data.route.provider);
         setRouteNote(data.route.warning ?? null);
 
@@ -780,11 +788,14 @@ export default function DriverNavigationClient({
   function handleClearRoute() {
     setSelectedDest(null);
     setRouteResult(null);
+    setAlternateRoutes([]);
     setRouteProviderUsed(null);
     setRouteNote(null);
     setLiveWeather(null);
     setWeatherError(null);
     setDismissedWeatherKey(null);
+    setSafeStopsData(null);
+    setShowSafeStopsPanel(false);
     setQuery("");
     setSuggestions([]);
     setIsNavigating(false);
@@ -1140,6 +1151,64 @@ export default function DriverNavigationClient({
     return { currentSeg, nextSeg, progressPct };
   }, [activeSession, activeRun, routeResult, guidance.remainingMeters]);
 
+  const handleSelectAlternateRoute = useCallback(
+    (altIdx: number) => {
+      const chosen = alternateRoutes[altIdx];
+      if (!chosen || !routeResult) return;
+      const nextAlts = [routeResult, ...alternateRoutes.filter((_, i) => i !== altIdx)];
+      setRouteResult(chosen);
+      setAlternateRoutes(nextAlts);
+      setRouteNote(chosen.warning ?? "Switched to alternate route.");
+      announcedStepRef.current.clear();
+      announcedArrivalRef.current = false;
+      if (voiceEnabled) {
+        speakText("Switched to alternate route.");
+      }
+    },
+    [alternateRoutes, routeResult, voiceEnabled]
+  );
+
+  const handleRouteToSafeStop = useCallback(
+    (stop: SafeStop) => {
+      const stopDest: MapSearchResult = {
+        id: stop.isSimulated ? `wp-${stop.id}` : stop.id,
+        label: stop.name,
+        sublabel: `${stop.category.replaceAll("_", " ")} · Safe pull-over stop`,
+        lat: stop.lat,
+        lng: stop.lng,
+        provider: "nominatim_osm",
+      };
+      const origin = vehiclePos ?? DEFAULT_DEMO_ORIGIN;
+      void computeAndActivateRoute(stopDest, {
+        originOverride: origin,
+        modeOverride: stop.isSimulated ? "simulation" : "live",
+      });
+    },
+    [vehiclePos, computeAndActivateRoute]
+  );
+
+  const fetchSafeStops = useCallback(
+    async (coord: GeoCoord, forceDemo?: boolean) => {
+      const useDemo = forceDemo ?? locationMode === "simulation";
+      setSafeStopsLoading(true);
+      try {
+        const res = await fetch(
+          `/api/ahead/safety/stops?lat=${coord.lat}&lng=${coord.lng}&demo=${useDemo ? "true" : "false"}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as SafeStopsResponse;
+        setSafeStopsData(data);
+        setShowSafeStopsPanel(true);
+      } catch {
+        // leave previous stops untouched on transient failure
+      } finally {
+        setSafeStopsLoading(false);
+      }
+    },
+    [locationMode]
+  );
+
   const activeWarnings = useMemo(
     () =>
       warnings
@@ -1152,6 +1221,29 @@ export default function DriverNavigationClient({
     [warnings]
   );
   const filteredHazards = useMemo(() => hazards.filter((h) => Boolean(h.rejectionReason)), [hazards]);
+
+  // Auto-load safe pull-over stops whenever a live weather alert OR sim fog/cluster warning is active
+  const shouldSuggestSafeStops = Boolean(
+    activeWeatherAlert ||
+      activeWarnings.some((w) =>
+        ["fog_advisory", "possible_queue", "potential_cluster", "confirmed_incident"].includes(
+          w.hazardCategory
+        )
+      )
+  );
+  const safeStopTriggerKey =
+    shouldSuggestSafeStops && vehiclePos
+      ? `${locationMode}:${vehiclePos.lat.toFixed(2)},${vehiclePos.lng.toFixed(2)}:${activeWeatherAlert ? "wx" : "sim"}`
+      : "";
+
+  useEffect(() => {
+    if (!safeStopTriggerKey || !vehiclePos) return;
+    const t = setTimeout(() => {
+      void fetchSafeStops(vehiclePos, !activeWeatherAlert && locationMode === "simulation");
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safeStopTriggerKey]);
 
   const isSimulated = locationMode === "simulation";
   const isRunning = activeRun?.status === "running";
@@ -1258,6 +1350,8 @@ export default function DriverNavigationClient({
                 hazards={hazards}
                 warnings={warnings}
                 routePath={displayedRoutePath}
+                alternateRoutes={alternateRoutes}
+                safeStops={showSafeStopsPanel ? safeStopsData?.stops ?? [] : []}
                 vehiclePosition={vehiclePos}
                 vehicleHeadingDeg={vehicleHeading}
                 vehicleLabel={
@@ -1273,6 +1367,8 @@ export default function DriverNavigationClient({
                 destinationLabel={destLabel}
                 isSimulated={isSimulated}
                 isNavigating={isNavigating || isRunning}
+                onSelectAlternateRoute={handleSelectAlternateRoute}
+                onSelectSafeStop={handleRouteToSafeStop}
                 onPickDestination={handleMapPickDestination}
                 onSwitchToSchematic={() => setMapView("schematic")}
               />
@@ -1395,6 +1491,26 @@ export default function DriverNavigationClient({
                         {activeWeatherAlert.recommendedAction}
                       </p>
                     )}
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {vehiclePos && (
+                        <button
+                          type="button"
+                          onClick={() => void fetchSafeStops(vehiclePos, false)}
+                          className="rounded-full bg-[#e10600] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#a30500]"
+                        >
+                          Safe Stops Nearby
+                        </button>
+                      )}
+                      {alternateRoutes.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectAlternateRoute(0)}
+                          className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-white/25"
+                        >
+                          Try Alt Route
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -1619,6 +1735,49 @@ export default function DriverNavigationClient({
                       </button>
                     )}
                   </div>
+
+                  {/* Alternate Routes Switcher (OSRM alternatives or Demo Bypass) */}
+                  {alternateRoutes.length > 0 && (
+                    <div className="space-y-1.5 border-t border-[#15120f]/10 pt-2">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#6b645c]">
+                        Alternate Routes ({alternateRoutes.length})
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {alternateRoutes.map((alt, idx) => (
+                          <button
+                            key={`alt-${idx}-${alt.distanceMeters ?? 0}`}
+                            type="button"
+                            onClick={() => handleSelectAlternateRoute(idx)}
+                            className="rounded-full border border-[#15120f]/20 bg-white px-2.5 py-1 text-[10px] font-semibold text-[#15120f] transition hover:border-[#e10600] hover:text-[#e10600]"
+                          >
+                            Alt {idx + 2}: {formatDuration(alt.durationSeconds)} ·{" "}
+                            {formatDistance(alt.distanceMeters)}
+                            {alt.warning?.includes("demo") ? " (DEMO)" : ""}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Quick Safe Pull-Over Stops trigger */}
+                  {vehiclePos && (
+                    <div className="flex items-center justify-between border-t border-[#15120f]/10 pt-2 text-[10px]">
+                      <span className="text-[#6b645c]">Need a safe pull-over in fog?</span>
+                      <button
+                        type="button"
+                        disabled={safeStopsLoading}
+                        onClick={() =>
+                          void fetchSafeStops(
+                            vehiclePos,
+                            locationMode === "simulation" && !activeWeatherAlert
+                          )
+                        }
+                        className="font-bold text-[#15120f] underline hover:text-[#e10600] disabled:opacity-50"
+                      >
+                        {safeStopsLoading ? "Finding..." : "Find Safe Stops"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1661,6 +1820,69 @@ export default function DriverNavigationClient({
               {gpsStatus && <p className="text-[11px] font-medium text-[#15120f]">{gpsStatus}</p>}
               {routeNote && <p className="text-[10px] text-[#6b645c]">{routeNote}</p>}
             </section>
+
+            {/* Safe Pull-Over Stops Nearby (OSM Nominatim Live or NH-XX Demo Bays) */}
+            {showSafeStopsPanel && safeStopsData && (
+              <section
+                aria-label="Safe pull-over stops nearby"
+                className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-2.5 shadow-[0_6px_20px_rgba(21,18,15,0.04)]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#15120f]">
+                      Safe Pull-Over Stops ({safeStopsData.stops.length})
+                    </h2>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase text-white ${
+                        safeStopsData.isSimulated ? "bg-[#15120f]" : "bg-[#e10600]"
+                      }`}
+                    >
+                      {safeStopsData.isSimulated ? "DEMO" : "LIVE"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowSafeStopsPanel(false)}
+                    className="text-[10px] font-semibold text-[#6b645c] hover:text-[#15120f]"
+                  >
+                    Hide
+                  </button>
+                </div>
+
+                {safeStopsData.stops.length === 0 ? (
+                  <p className="rounded-xl bg-[#f7f5f1] p-3 text-[11px] text-[#6b645c]">
+                    No safe pull-over locations returned nearby right now. Slow down and pull well off
+                    the carriageway with hazard lights on only if needed.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                    {safeStopsData.stops.map((stop) => (
+                      <div
+                        key={stop.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#15120f]/10 bg-[#f7f5f1] px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-[#15120f] truncate">{stop.name}</p>
+                          <p className="text-[10px] text-[#6b645c] truncate">
+                            {stop.category.replaceAll("_", " ").toUpperCase()} ·{" "}
+                            {formatDistance(stop.distanceMeters)} · {stop.subtitle}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRouteToSafeStop(stop)}
+                          className="shrink-0 rounded-full bg-[#15120f] px-3 py-1 text-[10px] font-bold text-white transition hover:bg-[#e10600]"
+                        >
+                          Route
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <p className="text-[10px] text-[#6b645c]">{safeStopsData.source}</p>
+              </section>
+            )}
 
             {/* Live Route Weather Card (Open-Meteo — free, no API key) */}
             {(liveWeather || weatherLoading || weatherError) && (

@@ -71,13 +71,19 @@ export async function GET(request: Request) {
     }
   }
 
-  // Fallback: OpenStreetMap Nominatim restricted to India
+  // Fallback: OpenStreetMap Nominatim restricted to India (free, no API key)
   try {
-    const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=6&q=${encodeURIComponent(
+    const latParam = Number(url.searchParams.get("lat"));
+    const lngParam = Number(url.searchParams.get("lng"));
+    const viewboxClause =
+      Number.isFinite(latParam) && Number.isFinite(lngParam)
+        ? `&viewbox=${lngParam - 0.8},${latParam + 0.8},${lngParam + 0.8},${latParam - 0.8}&bounded=0`
+        : "";
+    const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&limit=6&addressdetails=0&q=${encodeURIComponent(
       q
-    )}`;
+    )}${viewboxClause}`;
     const res = await fetch(nomUrl, {
-      headers: { "User-Agent": "AHEAD-Highway-Monitor/1.0" },
+      headers: { "User-Agent": "SYGNAL-Highway-Monitor/1.0" },
       cache: "no-store",
     });
     if (!res.ok) {

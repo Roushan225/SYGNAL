@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import CorridorVectorMap from "@/components/ahead/CorridorVectorMap";
 import SystemTracePanel from "@/components/ahead/SystemTracePanel";
+import type { SafeStop } from "@/lib/ahead/map-provider";
 import type {
   Camera,
   CameraSignalObservation,
@@ -42,6 +43,7 @@ export default function LiveDemoControlRoom() {
   const [error, setError] = useState<string | null>(null);
   const [connMode, setConnMode] = useState<"connecting" | "sse" | "polling">("connecting");
   const [selectedHazard, setSelectedHazard] = useState<HazardCandidateRecord | null>(null);
+  const [safeStops, setSafeStops] = useState<SafeStop[]>([]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadSnapshot = useCallback(async () => {
@@ -75,6 +77,38 @@ export default function LiveDemoControlRoom() {
       cancelled = true;
     };
   }, []);
+
+  // Load demo safe pull-over stops when active warnings include fog/queue/cluster hazards
+  const stopTriggerPos = snapshot?.activeRun?.currentPosition ?? null;
+  const hasDiversionHazard = Boolean(
+    snapshot?.warnings.some((w) =>
+      ["fog_advisory", "possible_queue", "potential_cluster", "confirmed_incident"].includes(
+        w.hazardCategory
+      )
+    )
+  );
+  const stopKey =
+    stopTriggerPos && hasDiversionHazard
+      ? `${stopTriggerPos.lat.toFixed(2)},${stopTriggerPos.lng.toFixed(2)}`
+      : "";
+
+  useEffect(() => {
+    if (!stopKey || !stopTriggerPos) return;
+    let cancelled = false;
+    fetch(
+      `/api/ahead/safety/stops?lat=${stopTriggerPos.lat}&lng=${stopTriggerPos.lng}&demo=true`,
+      { cache: "no-store" }
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { stops?: SafeStop[] } | null) => {
+        if (!cancelled && d?.stops) setSafeStops(d.stops);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stopKey]);
 
   // Real-time SSE stream with bounded polling fallback & coalesced refresh
   useEffect(() => {
@@ -540,6 +574,37 @@ export default function LiveDemoControlRoom() {
                     ? `${(w.distanceAheadMeters / 1000).toFixed(2)} km ahead`
                     : w.routeRelevance.replaceAll("_", " ")}{" "}
                   · {w.isSimulated ? "SIMULATION" : "APPROVED LIVE"}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {/* Suggested Safe Pull-Over Stops (Demo Diversion) */}
+      {hasDiversionHazard && safeStops.length > 0 && (
+        <div className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-widest text-[#15120f]">
+              Suggested Safe Pull-Over Stops for Approaching Drivers ({safeStops.length})
+            </h3>
+            <span className="rounded-full bg-[#15120f] px-2.5 py-0.5 text-[9px] font-bold uppercase text-white">
+              DEMO · NH-XX SAFE BAYS
+            </span>
+          </div>
+          <div className="grid gap-2.5 md:grid-cols-3">
+            {safeStops.slice(0, 3).map((stop) => (
+              <div
+                key={stop.id}
+                className="rounded-xl border border-[#15120f]/10 bg-[#f7f5f1] p-3 text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#15120f] truncate">{stop.name}</span>
+                  <span className="shrink-0 font-mono text-[10px] font-bold text-[#e10600]">
+                    {(stop.distanceMeters / 1000).toFixed(1)} km
+                  </span>
+                </div>
+                <p className="text-[10px] text-[#6b645c]">
+                  {stop.category.replaceAll("_", " ").toUpperCase()} · {stop.subtitle}
                 </p>
               </div>
             ))}

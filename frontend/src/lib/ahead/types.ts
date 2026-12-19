@@ -437,3 +437,325 @@ export interface CorridorSession {
   groqAssessment?: GroqCorridorAssessment | null;
   error?: string | null;
 }
+
+// ============================================================================
+// AHEAD Navigation, Route Matching, Hazard Correlation & Coordinated Simulation
+// Compatible with existing Amazon RDS PostgreSQL schema & Mappls provider.
+// ============================================================================
+
+export type HazardCategory =
+  | "fog_advisory"
+  | "traffic_slowing"
+  | "possible_queue"
+  | "potential_cluster"
+  | "confirmed_incident"
+  | "potential_hazard_review"
+  | "camera_unavailable"
+  | "normal_observation";
+
+export type WarningLifecycleStatus =
+  | "detected"
+  | "candidate"
+  | "pending_operator_review"
+  | "approved"
+  | "published"
+  | "resolved"
+  | "expired"
+  | "dismissed";
+
+export type ObservationFreshness = "fresh" | "delayed" | "stale" | "unknown";
+
+export type RouteMatchStatus =
+  | "matched"
+  | "ambiguous"
+  | "unmatched"
+  | "wrong_direction"
+  | "invalid_geometry";
+
+export type RouteRelevanceStatus =
+  | "on_route"
+  | "ahead_on_route"
+  | "behind_driver"
+  | "near_route"
+  | "wrong_direction"
+  | "not_on_route"
+  | "stale_observation"
+  | "low_confidence"
+  | "ambiguous_match";
+
+export type DeliveryStatus =
+  | "created"
+  | "queued"
+  | "sent"
+  | "acknowledged"
+  | "failed"
+  | "expired";
+
+export interface GeoCoord {
+  lat: number;
+  lng: number;
+}
+
+export interface RouteSegmentMatch {
+  segmentId: string;
+  segmentName: string;
+  direction: string;
+  orderIndex: number;
+  startDistanceM: number;
+  endDistanceM: number;
+  matchConfidence: number;
+  bearingDeg: number;
+}
+
+export interface DriverRouteSession {
+  sessionId: string;
+  subjectId?: string | null;
+  label: string;
+  mode: "live" | "simulation";
+  simulationRunId: string | null;
+  status: "active" | "ended";
+  originLabel: string;
+  origin: GeoCoord;
+  destinationLabel: string;
+  destination: GeoCoord;
+  routeProvider: string;
+  routePath: GeoCoord[];
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+  currentPosition: GeoCoord;
+  currentHeadingDeg: number;
+  currentSegmentId: string | null;
+  currentDirection: string | null;
+  routeMatchStatus: "pending" | "matched" | "partial" | "unmatched";
+  matchedSegments: RouteSegmentMatch[];
+  createdAt: string;
+  updatedAt: string;
+  endedAt: string | null;
+}
+
+export interface CameraSignalObservation {
+  observationId: string;
+  cameraId: string;
+  segmentId: string;
+  zoneId: string;
+  direction: string;
+  lat: number;
+  lng: number;
+  observedAt: string;
+  freshness: ObservationFreshness;
+  sourceType: DataSourceType;
+  hazardCategory: HazardCategory;
+  fogIndicator: "clear" | "haze" | "dense_fog" | "unknown";
+  imageQuality: "good" | "degraded" | "unusable";
+  relativeMovement: "fast" | "slowing" | "stationary" | "unknown";
+  vehicleDensity: "low" | "moderate" | "high" | "unknown";
+  score: number;
+  confidence: number;
+  evidenceRef: string | null;
+  simulationRunId: string | null;
+  isSimulated: boolean;
+  note: string;
+}
+
+export interface HazardCandidateRecord {
+  hazardId: string;
+  correlationKey: string;
+  hazardCategory: HazardCategory;
+  severity: "info" | "advisory" | "warning" | "high";
+  status: WarningLifecycleStatus;
+  title: string;
+  summary: string;
+  recommendedAction: string;
+  zoneId: string;
+  segmentId: string;
+  segmentName: string;
+  direction: string;
+  lat: number;
+  lng: number;
+  cameraIds: string[];
+  observationIds: string[];
+  observationCount: number;
+  confidence: number;
+  freshness: ObservationFreshness;
+  evidenceRef: string | null;
+  sourceType: DataSourceType;
+  simulationRunId: string | null;
+  isSimulated: boolean;
+  firstObservedAt: string;
+  lastObservedAt: string;
+  updatedAt: string;
+  expiresAt: string;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  operatorNote?: string | null;
+  rejectionReason?: string | null;
+}
+
+export interface DriverRouteWarning {
+  warningId: string;
+  hazardId: string;
+  sessionId: string;
+  highwayCode: string;
+  hazardCategory: HazardCategory;
+  severity: "advisory" | "warning" | "high";
+  headline: string;
+  message: string;
+  recommendedAction: string;
+  segmentId: string;
+  segmentName: string;
+  direction: string;
+  lat: number;
+  lng: number;
+  routeRelevance: RouteRelevanceStatus;
+  distanceAheadMeters: number | null;
+  etaSeconds: number | null;
+  confidence: number;
+  freshness: ObservationFreshness;
+  sourceType: DataSourceType;
+  evidenceRef: string | null;
+  status: WarningLifecycleStatus;
+  approvalMode: "simulation_auto_dispatch" | "operator_approved" | "pending_review";
+  deliveryStatus: DeliveryStatus;
+  deliveryAttempts: number;
+  deliveryError: string | null;
+  observedAt: string;
+  createdAt: string;
+  deliveredAt: string | null;
+  acknowledgedAt: string | null;
+  expiresAt: string;
+  simulationRunId: string | null;
+  isSimulated: boolean;
+  relevanceExplanation: string;
+}
+
+export type TraceStage =
+  | "route_selected"
+  | "driver_movement_started"
+  | "camera_observation_received"
+  | "signal_analysed"
+  | "evidence_quality_checked"
+  | "observations_correlated"
+  | "candidate_hazard_created"
+  | "direction_checked"
+  | "route_relevance_evaluated"
+  | "approval_policy_applied"
+  | "warning_persisted"
+  | "notification_attempted"
+  | "driver_ui_updated"
+  | "hazard_resolved_or_expired";
+
+export type TraceStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "skipped"
+  | "failed"
+  | "unknown";
+
+export interface SystemTraceEvent {
+  id: string;
+  simulationRunId: string | null;
+  stage: TraceStage;
+  status: TraceStatus;
+  title: string;
+  explanation: string;
+  sourceType: DataSourceType | "weather_api" | "system";
+  cameraId?: string | null;
+  segmentId?: string | null;
+  hazardId?: string | null;
+  warningId?: string | null;
+  evidenceRef?: string | null;
+  reason?: string | null;
+  occurredAt: string;
+}
+
+export interface ScenarioPathNode {
+  atSeconds: number;
+  lat: number;
+  lng: number;
+  segmentId: string;
+  direction: string;
+}
+
+export interface ScenarioObservationStep {
+  stepKey: string;
+  atSeconds: number;
+  cameraId: string;
+  segmentId: string;
+  direction: string;
+  hazardCategory: HazardCategory;
+  fogIndicator: "clear" | "haze" | "dense_fog" | "unknown";
+  imageQuality: "good" | "degraded" | "unusable";
+  relativeMovement: "fast" | "slowing" | "stationary" | "unknown";
+  vehicleDensity: "low" | "moderate" | "high" | "unknown";
+  score: number;
+  confidence: number;
+  evidenceRef: string;
+  note: string;
+}
+
+export interface SimulationScenario {
+  scenarioId: string;
+  version: number;
+  name: string;
+  tagline: string;
+  description: string;
+  highlights: string[];
+  isSimulated: true;
+  durationSeconds: number;
+  originLabel: string;
+  destinationLabel: string;
+  path: ScenarioPathNode[];
+  cameraIds: string[];
+  steps: ScenarioObservationStep[];
+}
+
+export type SimulationStatus =
+  | "created"
+  | "validating"
+  | "ready"
+  | "running"
+  | "paused"
+  | "stopped"
+  | "completed"
+  | "failed";
+
+export interface SimulationRun {
+  simulationRunId: string;
+  scenarioId: string;
+  scenarioName: string;
+  sessionId: string | null;
+  status: SimulationStatus;
+  isSimulated: true;
+  simulationTimeSeconds: number;
+  durationSeconds: number;
+  processedStepKeys: string[];
+  lastProcessedStepKey: string | null;
+  currentPosition: GeoCoord | null;
+  currentHeadingDeg: number;
+  currentSegmentId: string | null;
+  currentDirection: string | null;
+  observationCount: number;
+  hazardCount: number;
+  warningCount: number;
+  persistenceMode: "rds_postgresql" | "local_memory_fallback";
+  deliveryTransport: "sse" | "polling";
+  createdBy: string;
+  createdAt: string;
+  startedAt: string | null;
+  updatedAt: string;
+  endedAt: string | null;
+  error: string | null;
+  validationErrors: string[];
+}
+
+export interface DemoWaypoint {
+  id: string;
+  label: string;
+  sublabel: string;
+  lat: number;
+  lng: number;
+  segmentId: string;
+  direction: string;
+  kmMarker: number;
+}

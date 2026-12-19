@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import AccessDenied from "@/components/ahead/AccessDenied";
 import AppShell from "@/components/ahead/AppShell";
 import HighwayMap from "@/components/ahead/HighwayMap";
+import LiveDemoControlRoom from "@/components/ahead/LiveDemoControlRoom";
 import { getDefaultRouteForRole, getServerSession } from "@/lib/ahead/auth";
 import { listCorridorsFromStore } from "@/lib/ahead/repository";
 import { canAccessControlRoom, getScopedDataForSession } from "@/lib/ahead/scope";
@@ -40,80 +41,82 @@ async function DashboardContent() {
   return (
     <AppShell session={session} zones={zones} activePath="/dashboard">
       <div className="space-y-6">
-        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#15120f]/10 pb-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-[#e10600]">
               {organization.name} · {highway.code}
             </p>
-            <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-[#0b1d33]">
+            <h1 className="mt-1 text-2xl md:text-3xl font-bold tracking-tight text-[#15120f]">
               Highway Control Room Overview
             </h1>
           </div>
           <Link
             href="/dashboard/corridor"
-            className="rounded-md bg-[#2457d6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1b44ab]"
+            className="rounded-full bg-[#15120f] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#e10600]"
           >
             Open Corridor Monitoring →
           </Link>
         </header>
 
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="rounded-2xl border border-[#15120f]/15 bg-white p-5 shadow-[0_6px_20px_rgba(21,18,15,0.04)]">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-slate-500">Completed Assessments</p>
-              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+              <p className="text-xs font-medium text-[#6b645c]">Completed Assessments</p>
+              <span className="rounded-full bg-[#15120f] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
                 Actual API
               </span>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-[#0b1d33]">
+            <p className="mt-2 text-3xl font-bold tracking-tight text-[#15120f]">
               {completedAssessments.length}
             </p>
-            <Link href="/dashboard/risk" className="text-xs text-[#2457d6] hover:underline">
+            <Link href="/dashboard/risk" className="text-xs font-semibold text-[#e10600] hover:underline">
               View Risk Assessments →
             </Link>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="rounded-2xl border border-[#15120f]/15 bg-white p-5 shadow-[0_6px_20px_rgba(21,18,15,0.04)]">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-slate-500">Zone Weather</p>
-              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+              <p className="text-xs font-medium text-[#6b645c]">Zone Weather</p>
+              <span className="rounded-full bg-[#15120f] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
                 Actual API
               </span>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-[#0b1d33]">
+            <p className="mt-2 text-3xl font-bold tracking-tight text-[#15120f]">
               {primaryWeather?.status === "ok"
                 ? `${primaryWeather.temperatureC ?? "—"}°C`
                 : primaryWeather?.status ?? "Unavailable"}
             </p>
-            <Link href="/dashboard/weather" className="text-xs text-[#2457d6] hover:underline">
+            <Link href="/dashboard/weather" className="text-xs font-semibold text-[#e10600] hover:underline">
               Weather Intelligence →
             </Link>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="rounded-2xl border border-[#15120f]/15 bg-white p-5 shadow-[0_6px_20px_rgba(21,18,15,0.04)]">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-slate-500">Corridor Zones</p>
-              <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#2457d6]">
-                RDS Topology
+              <p className="text-xs font-medium text-[#6b645c]">Corridor Zones</p>
+              <span className="rounded-full border border-[#15120f]/20 bg-[#f7f5f1] px-2 py-0.5 text-[9px] font-bold uppercase text-[#15120f]">
+                Topology
               </span>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-[#0b1d33]">{zones.length}</p>
-            <p className="text-xs text-slate-500">{cameras.length} mapped cameras</p>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-[#15120f]">{zones.length}</p>
+            <p className="text-xs text-[#6b645c]">{cameras.length} mapped cameras</p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="rounded-2xl border border-[#e10600]/30 bg-[#fff6f5] p-5 shadow-[0_6px_20px_rgba(225,6,0,0.05)]">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-slate-500">Recorded Incidents</p>
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                RDS Log
+              <p className="text-xs font-medium text-[#a30500]">Recorded Incidents</p>
+              <span className="rounded-full bg-[#e10600] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
+                Active Log
               </span>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-amber-700">{alerts.length}</p>
-            <Link href="/dashboard/incidents" className="text-xs text-[#2457d6] hover:underline">
+            <p className="mt-2 text-3xl font-bold tracking-tight text-[#e10600]">{alerts.length}</p>
+            <Link href="/dashboard/incidents" className="text-xs font-semibold text-[#15120f] hover:text-[#e10600]">
               Open Incident Queue →
             </Link>
           </div>
         </section>
+
+        <LiveDemoControlRoom />
 
         <HighwayMap
           zones={zones}
@@ -127,14 +130,14 @@ async function DashboardContent() {
             <Link
               key={zone.id}
               href={`/dashboard/zones/${zone.id}`}
-              className="rounded-xl border border-slate-200 bg-white p-5 transition hover:border-[#2457d6]"
+              className="rounded-2xl border border-[#15120f]/15 bg-white p-5 transition hover:border-[#e10600] shadow-[0_6px_20px_rgba(21,18,15,0.03)]"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[#0b1d33]">{zone.name}</h2>
-                <span className="text-xs font-medium text-[#2457d6]">Inspect →</span>
+                <h2 className="text-sm font-bold text-[#15120f]">{zone.name}</h2>
+                <span className="text-xs font-bold text-[#e10600]">Inspect →</span>
               </div>
-              <p className="mt-1 text-xs font-mono text-slate-500">{zone.corridorRange}</p>
-              <p className="mt-2 text-xs text-slate-600">{zone.description}</p>
+              <p className="mt-1 text-xs font-mono text-[#6b645c]">{zone.corridorRange}</p>
+              <p className="mt-2 text-xs text-[#3a342e] leading-relaxed">{zone.description}</p>
             </Link>
           ))}
         </section>

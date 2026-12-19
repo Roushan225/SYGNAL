@@ -114,6 +114,54 @@ function closestPointOnPolyline(
   };
 }
 
+function computeBearing(a: GeoCoord, b: GeoCoord): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const lat1 = rad(a.lat);
+  const lat2 = rad(b.lat);
+  const dLng = rad(b.lng - a.lng);
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x =
+    Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+function samplePolylineAtFraction(
+  path: GeoCoord[],
+  fraction: number
+): { position: GeoCoord; headingDeg: number } | null {
+  if (path.length === 0) return null;
+  if (path.length === 1) return { position: path[0], headingDeg: 0 };
+
+  const clamped = Math.max(0, Math.min(1, fraction));
+  const segLens: number[] = [];
+  let total = 0;
+  for (let i = 0; i < path.length - 1; i += 1) {
+    const l = haversineMeters(path[i], path[i + 1]);
+    segLens.push(l);
+    total += l;
+  }
+  if (total < 1) {
+    return { position: path[0], headingDeg: computeBearing(path[0], path[1]) };
+  }
+
+  let target = clamped * total;
+  for (let i = 0; i < segLens.length; i += 1) {
+    if (target <= segLens[i] || i === segLens.length - 1) {
+      const t = segLens[i] > 0 ? Math.max(0, Math.min(1, target / segLens[i])) : 0;
+      const a = path[i];
+      const b = path[i + 1];
+      return {
+        position: { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t },
+        headingDeg: computeBearing(a, b),
+      };
+    }
+    target -= segLens[i];
+  }
+  const last = path[path.length - 1];
+  const prev = path[path.length - 2];
+  return { position: last, headingDeg: computeBearing(prev, last) };
+}
+
 function formatDistance(meters: number | null | undefined): string {
   if (typeof meters !== "number" || !Number.isFinite(meters)) return "—";
   if (meters < 1000) return `${Math.max(10, Math.round(meters / 10) * 10)} m`;
@@ -275,6 +323,8 @@ export default function DriverNavigationClient({
   const [safeStopsData, setSafeStopsData] = useState<SafeStopsResponse | null>(null);
   const [safeStopsLoading, setSafeStopsLoading] = useState(false);
   const [showSafeStopsPanel, setShowSafeStopsPanel] = useState(false);
+  const [routeOverrideActive, setRouteOverrideActive] = useState(false);
+  const [previewProgress, setPreviewProgress] = useState(0);
 
   const [locationMode, setLocationMode] = useState<"simulation" | "live">("simulation");
   const [isNavigating, setIsNavigating] = useState(false);
@@ -545,6 +595,10 @@ export default function DriverNavigationClient({
         setAlternateRoutes(data.alternatives ?? []);
         setRouteProviderUsed(data.routeProviderUsed ?? data.route.provider);
         setRouteNote(data.route.warning ?? null);
+        if (!options?.isReroute) {
+          setRouteOverrideActive(true);
+          setPreviewProgress(0);
+        }
 
         const sessRes = await fetch("/api/ahead/navigation/sessions", {
           method: "POST",
@@ -796,6 +850,8 @@ export default function DriverNavigationClient({
     setDismissedWeatherKey(null);
     setSafeStopsData(null);
     setShowSafeStopsPanel(false);
+    setRouteOverrideActive(false);
+    setPreviewProgress(0);
     setQuery("");
     setSuggestions([]);
     setIsNavigating(false);
@@ -816,6 +872,11 @@ export default function DriverNavigationClient({
     announcedIdsRef.current.clear();
     announcedStepRef.current.clear();
     announcedArrivalRef.current = false;
+    setRouteResult(null);
+    setAlternateRoutes([]);
+    setSelectedDest(null);
+    setRouteOverrideActive(false);
+    setPreviewProgress(0);
     try {
       const res = await fetch("/api/ahead/demo/runs", {
         method: "POST",
@@ -860,6 +921,8 @@ export default function DriverNavigationClient({
         announcedIdsRef.current.clear();
         announcedStepRef.current.clear();
         announcedArrivalRef.current = false;
+        setRouteOverrideActive(false);
+        setPreviewProgress(0);
       }
       await syncFromServer();
     } catch {
@@ -883,22 +946,45 @@ export default function DriverNavigationClient({
   }
 
   const displayedRoutePath: GeoCoord[] = useMemo(() => {
-    if (routeResult?.coordinates?.length) {
+    if (routeOverrideActive && routeResult?.coordinates?.length) {
       return routeResult.coordinates.map(([lat, lng]) => ({ lat, lng }));
     }
     if (locationMode === "simulation" && activeSession?.routePath?.length) {
       return activeSession.routePath;
     }
+    if (routeResult?.coordinates?.length) {
+      return routeResult.coordinates.map(([lat, lng]) => ({ lat, lng }));
+    }
     return [];
-  }, [routeResult, locationMode, activeSession]);
+  }, [routeOverrideActive, routeResult, locationMode, activeSession]);
+
+  // Animate a smooth preview cursor along a chosen safe-stop / alternate / non-GPS route
+  const usePreviewCursor = Boolean(
+    routeOverrideActive && !liveGpsPos && displayedRoutePath.length >= 2
+  );
+  useEffect(() => {
+    if (!usePreviewCursor || !isNavigating) return;
+    const stepMs = 450;
+    const tick = setInterval(() => {
+      setPreviewProgress((prev) => (prev >= 1 ? 1 : Math.min(1, prev + 0.02)));
+    }, stepMs);
+    return () => clearInterval(tick);
+  }, [usePreviewCursor, isNavigating]);
+
+  const previewSample = useMemo(
+    () => (usePreviewCursor ? samplePolylineAtFraction(displayedRoutePath, previewProgress) : null),
+    [usePreviewCursor, displayedRoutePath, previewProgress]
+  );
 
   const vehiclePos: GeoCoord | null = useMemo(() => {
     if (locationMode === "live" && liveGpsPos) return liveGpsPos;
+    if (previewSample) return previewSample.position;
     return activeSession?.currentPosition ?? activeRun?.currentPosition ?? null;
-  }, [locationMode, liveGpsPos, activeSession, activeRun]);
+  }, [locationMode, liveGpsPos, previewSample, activeSession, activeRun]);
 
   const vehicleHeading =
     (locationMode === "live" && liveGpsHeading !== null ? liveGpsHeading : null) ??
+    previewSample?.headingDeg ??
     activeSession?.currentHeadingDeg ??
     activeRun?.currentHeadingDeg ??
     145;
@@ -1158,6 +1244,8 @@ export default function DriverNavigationClient({
       const nextAlts = [routeResult, ...alternateRoutes.filter((_, i) => i !== altIdx)];
       setRouteResult(chosen);
       setAlternateRoutes(nextAlts);
+      setRouteOverrideActive(true);
+      setPreviewProgress(0);
       setRouteNote(chosen.warning ?? "Switched to alternate route.");
       announcedStepRef.current.clear();
       announcedArrivalRef.current = false;
@@ -1179,6 +1267,8 @@ export default function DriverNavigationClient({
         provider: "nominatim_osm",
       };
       const origin = vehiclePos ?? DEFAULT_DEMO_ORIGIN;
+      setRouteOverrideActive(true);
+      setPreviewProgress(0);
       void computeAndActivateRoute(stopDest, {
         originOverride: origin,
         modeOverride: stop.isSimulated ? "simulation" : "live",

@@ -79,19 +79,57 @@ function escapeHtml(raw: string): string {
     .replaceAll("'", "&#39;");
 }
 
-function findClosestRouteIndex(path: GeoCoord[], target: GeoCoord): number {
-  let bestIdx = 0;
-  let bestSq = Infinity;
-  for (let i = 0; i < path.length; i += 1) {
-    const dLat = path[i].lat - target.lat;
-    const dLng = path[i].lng - target.lng;
-    const sq = dLat * dLat + dLng * dLng;
-    if (sq < bestSq) {
-      bestSq = sq;
-      bestIdx = i;
+function splitPolylineAtPoint(
+  path: GeoCoord[],
+  target: GeoCoord
+): { traveled: [number, number][]; remaining: [number, number][] } {
+  if (path.length < 2) {
+    const coords = path.map((p) => [p.lat, p.lng] as [number, number]);
+    return { traveled: [], remaining: coords };
+  }
+
+  const cosLat = Math.cos((target.lat * Math.PI) / 180);
+  let bestSegIdx = 0;
+  let bestDistSq = Infinity;
+  let bestProj: [number, number] = [path[0].lat, path[0].lng];
+
+  for (let i = 0; i < path.length - 1; i += 1) {
+    const a = path[i];
+    const b = path[i + 1];
+    const dx = (b.lng - a.lng) * cosLat;
+    const dy = b.lat - a.lat;
+    const lenSq = dx * dx + dy * dy;
+    const t =
+      lenSq < 1e-12
+        ? 0
+        : Math.max(
+            0,
+            Math.min(1, ((target.lng - a.lng) * cosLat * dx + (target.lat - a.lat) * dy) / lenSq)
+          );
+    const pLat = a.lat + (b.lat - a.lat) * t;
+    const pLng = a.lng + (b.lng - a.lng) * t;
+    const ex = (target.lng - pLng) * cosLat;
+    const ey = target.lat - pLat;
+    const dSq = ex * ex + ey * ey;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestSegIdx = i;
+      bestProj = [pLat, pLng];
     }
   }
-  return bestIdx;
+
+  const traveled: [number, number][] = [];
+  for (let i = 0; i <= bestSegIdx; i += 1) {
+    traveled.push([path[i].lat, path[i].lng]);
+  }
+  traveled.push(bestProj);
+
+  const remaining: [number, number][] = [bestProj];
+  for (let i = bestSegIdx + 1; i < path.length; i += 1) {
+    remaining.push([path[i].lat, path[i].lng]);
+  }
+
+  return { traveled, remaining };
 }
 
 function hazardGlyph(category: string): string {
@@ -408,16 +446,15 @@ export default function DriverLiveMap({
     });
 
     if (routePath.length >= 2) {
-      const splitIdx =
-        vehiclePosition && routePath.length > 2
-          ? findClosestRouteIndex(routePath, vehiclePosition)
-          : 0;
+      const { traveled, remaining } = vehiclePosition
+        ? splitPolylineAtPoint(routePath, vehiclePosition)
+        : {
+            traveled: [] as [number, number][],
+            remaining: routePath.map((p) => [p.lat, p.lng] as [number, number]),
+          };
 
-      // Subtle already-traveled trail
-      if (splitIdx > 0) {
-        const traveled = routePath
-          .slice(0, splitIdx + 1)
-          .map((p) => [p.lat, p.lng] as [number, number]);
+      // Subtle already-traveled trail ending precisely under the vehicle arrow
+      if (traveled.length >= 2) {
         L.polyline(traveled, {
           color: "#6b645c",
           weight: 5,
@@ -427,10 +464,7 @@ export default function DriverLiveMap({
         }).addTo(layer);
       }
 
-      // Active remaining route: white/dark casing + bold SYGNAL red
-      const remaining = routePath
-        .slice(splitIdx)
-        .map((p) => [p.lat, p.lng] as [number, number]);
+      // Active remaining route starting precisely under the vehicle arrow
       if (remaining.length >= 2) {
         L.polyline(remaining, {
           color: tileStyle === "dark" ? "#0b0a09" : "#ffffff",

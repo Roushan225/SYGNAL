@@ -9,7 +9,10 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@aws-sdk/client-lambda": "^3.1194.0",
+    "@aws-sdk/client-polly": "^3.1194.0",
     "@aws-sdk/client-s3": "^3.1193.0",
+    "@aws-sdk/credential-providers": "^3.1194.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",

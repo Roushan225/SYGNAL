@@ -238,6 +238,44 @@ export async function GET(request: Request) {
     const graph = buildCorridorFallback();
     if (graph && graph.coordinates.length >= 2) {
       const steps = buildCorridorSteps(graph.segmentIds, segments, [toLat, toLng]);
+      const altCoords: [number, number][] = graph.coordinates.map(([la, ln], i) => {
+        // Offset interior points east slightly to represent a demo bypass option
+        if (i === 0 || i === graph.coordinates.length - 1) return [la, ln];
+        return [la, Number((ln - 0.022).toFixed(5))];
+      });
+      let altDist = 0;
+      for (let i = 1; i < altCoords.length; i += 1) {
+        altDist += haversineMeters(altCoords[i - 1], altCoords[i]);
+      }
+      const altRoute: MapRouteResult = {
+        provider: "corridor_graph",
+        distanceMeters: Math.round(altDist),
+        durationSeconds: Math.round(altDist / (60 / 3.6)),
+        coordinates: altCoords,
+        steps: [
+          {
+            index: 0,
+            instruction: "Take West Service Bypass to avoid fog basin (Demo)",
+            roadName: "Demo Bypass Road",
+            maneuverType: "turn",
+            modifier: "slight right",
+            distanceMeters: Math.round(altDist),
+            durationSeconds: Math.round(altDist / (60 / 3.6)),
+            location: altCoords[0],
+          },
+          {
+            index: 1,
+            instruction: "Rejoin NH-XX corridor near destination",
+            roadName: "NH-XX Corridor",
+            maneuverType: "arrive",
+            modifier: null,
+            distanceMeters: 0,
+            durationSeconds: 0,
+            location: altCoords[altCoords.length - 1],
+          },
+        ],
+        warning: "Simulated alternate bypass route (demo preview).",
+      };
       return NextResponse.json({
         route: {
           provider: "corridor_graph",
@@ -247,6 +285,7 @@ export async function GET(request: Request) {
           steps,
           warning: "Simulated NH-XX corridor route computed from road_segments topology.",
         } satisfies MapRouteResult,
+        alternatives: graph.coordinates.length >= 3 ? [altRoute] : [],
         routeProviderUsed: "nh-xx-corridor-graph",
         matchedSegmentIds: graph.segmentIds,
       });
@@ -287,9 +326,9 @@ export async function GET(request: Request) {
     }
   }
 
-  // 2. Free OSRM public driving router with full geometry & turn-by-turn steps
+  // 2. Free OSRM public driving router with full geometry, turn-by-turn steps & alternates
   try {
-    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson&steps=true`;
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson&steps=true&alternatives=true`;
     const res = await fetch(osrmUrl, {
       cache: "no-store",
       headers: { "User-Agent": "SYGNAL-Driver-Nav/1.0" },
@@ -304,19 +343,23 @@ export async function GET(request: Request) {
           legs?: Array<{ steps?: OsrmStep[] }>;
         }>;
       };
-      const first = data.routes?.[0];
-      const rawCoords = first?.geometry?.coordinates ?? [];
-      if (rawCoords.length >= 2) {
-        const steps = buildOsrmSteps(first?.legs);
-        const out: MapRouteResult = {
+      const allRoutes = (data.routes ?? []).filter(
+        (rt) => (rt.geometry?.coordinates?.length ?? 0) >= 2
+      );
+      if (allRoutes.length > 0) {
+        const mapped: MapRouteResult[] = allRoutes.slice(0, 3).map((rt) => ({
           provider: "osrm",
-          distanceMeters: first?.distance ?? null,
-          durationSeconds: first?.duration ?? null,
-          coordinates: rawCoords.map(([lng, lat]) => [lat, lng]),
-          steps,
+          distanceMeters: rt.distance ?? null,
+          durationSeconds: rt.duration ?? null,
+          coordinates: (rt.geometry?.coordinates ?? []).map(([lng, lat]) => [lat, lng]),
+          steps: buildOsrmSteps(rt.legs),
           warning: null,
-        };
-        return NextResponse.json({ route: out, routeProviderUsed: "osrm" });
+        }));
+        return NextResponse.json({
+          route: mapped[0],
+          alternatives: mapped.slice(1),
+          routeProviderUsed: "osrm",
+        });
       }
     }
   } catch {

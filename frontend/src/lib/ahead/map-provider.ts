@@ -48,6 +48,27 @@ export interface RouteWeatherSummary {
   hasActiveAlert: boolean;
 }
 
+export type SafeStopCategory = "fuel" | "rest_area" | "parking" | "hospital" | "police";
+
+export interface SafeStop {
+  id: string;
+  name: string;
+  subtitle: string;
+  category: SafeStopCategory;
+  lat: number;
+  lng: number;
+  distanceMeters: number;
+  isSimulated: boolean;
+}
+
+export interface SafeStopsResponse {
+  source: "OpenStreetMap Nominatim (Live)" | "NH-XX Demo Safe Bays (Simulated)";
+  isSimulated: boolean;
+  fetchedAt: string;
+  cached: boolean;
+  stops: SafeStop[];
+}
+
 export interface MapRouteResult {
   provider: "mappls" | "osrm" | "corridor_graph" | "straight_line_fallback";
   distanceMeters: number | null;

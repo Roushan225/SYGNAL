@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type LType from "leaflet";
 import "leaflet/dist/leaflet.css";
+import type { MapRouteResult, SafeStop } from "@/lib/ahead/map-provider";
 import type {
   Camera,
   DriverRouteWarning,
@@ -52,6 +53,8 @@ export interface DriverLiveMapProps {
   hazards: HazardCandidateRecord[];
   warnings?: DriverRouteWarning[];
   routePath?: GeoCoord[];
+  alternateRoutes?: MapRouteResult[];
+  safeStops?: SafeStop[];
   vehiclePosition?: GeoCoord | null;
   vehicleHeadingDeg?: number;
   vehicleLabel?: string;
@@ -61,6 +64,8 @@ export interface DriverLiveMapProps {
   origin?: GeoCoord | null;
   isSimulated?: boolean;
   isNavigating?: boolean;
+  onSelectAlternateRoute?: (index: number) => void;
+  onSelectSafeStop?: (stop: SafeStop) => void;
   onPickDestination?: (coord: GeoCoord) => void;
   onSwitchToSchematic?: () => void;
 }
@@ -105,12 +110,29 @@ function hazardGlyph(category: string): string {
   }
 }
 
+function safeStopGlyph(cat: SafeStop["category"]): string {
+  switch (cat) {
+    case "fuel":
+      return "F";
+    case "hospital":
+      return "H";
+    case "police":
+      return "P+";
+    case "rest_area":
+      return "R";
+    case "parking":
+      return "P";
+  }
+}
+
 export default function DriverLiveMap({
   zones,
   segments,
   cameras,
   hazards,
   routePath = [],
+  alternateRoutes = [],
+  safeStops = [],
   vehiclePosition = null,
   vehicleHeadingDeg = 145,
   vehicleLabel,
@@ -120,6 +142,8 @@ export default function DriverLiveMap({
   origin = null,
   isSimulated = true,
   isNavigating = false,
+  onSelectAlternateRoute,
+  onSelectSafeStop,
   onPickDestination,
   onSwitchToSchematic,
 }: DriverLiveMapProps) {
@@ -130,6 +154,7 @@ export default function DriverLiveMap({
 
   const staticLayerRef = useRef<LType.LayerGroup | null>(null);
   const routeLayerRef = useRef<LType.LayerGroup | null>(null);
+  const safeStopLayerRef = useRef<LType.LayerGroup | null>(null);
   const hazardLayerRef = useRef<LType.LayerGroup | null>(null);
   const vehicleLayerRef = useRef<LType.LayerGroup | null>(null);
 
@@ -142,6 +167,8 @@ export default function DriverLiveMap({
 
   const pickModeRef = useRef(pickMode);
   const onPickRef = useRef(onPickDestination);
+  const onSelectAltRef = useRef(onSelectAlternateRoute);
+  const onSelectStopRef = useRef(onSelectSafeStop);
   const lastFittedRouteKeyRef = useRef<string>("");
   const prevNavigatingRef = useRef(false);
 
@@ -152,6 +179,14 @@ export default function DriverLiveMap({
   useEffect(() => {
     onPickRef.current = onPickDestination;
   }, [onPickDestination]);
+
+  useEffect(() => {
+    onSelectAltRef.current = onSelectAlternateRoute;
+  }, [onSelectAlternateRoute]);
+
+  useEffect(() => {
+    onSelectStopRef.current = onSelectSafeStop;
+  }, [onSelectSafeStop]);
 
   const activeHazards = useMemo(
     () =>
@@ -194,6 +229,7 @@ export default function DriverLiveMap({
 
       staticLayerRef.current = L.layerGroup().addTo(map);
       routeLayerRef.current = L.layerGroup().addTo(map);
+      safeStopLayerRef.current = L.layerGroup().addTo(map);
       hazardLayerRef.current = L.layerGroup().addTo(map);
       vehicleLayerRef.current = L.layerGroup().addTo(map);
 
@@ -227,6 +263,7 @@ export default function DriverLiveMap({
       tileLayerRef.current = null;
       staticLayerRef.current = null;
       routeLayerRef.current = null;
+      safeStopLayerRef.current = null;
       hazardLayerRef.current = null;
       vehicleLayerRef.current = null;
     };
@@ -342,6 +379,34 @@ export default function DriverLiveMap({
 
     layer.clearLayers();
 
+    // Alternate routes underneath primary route (clickable to switch!)
+    alternateRoutes.forEach((alt, altIdx) => {
+      if (alt.coordinates.length < 2) return;
+      const altLine = L.polyline(alt.coordinates, {
+        color: tileStyle === "dark" || tileStyle === "sat" ? "#e5e7eb" : "#524c45",
+        weight: 5,
+        opacity: 0.6,
+        dashArray: "8 7",
+        lineCap: "round",
+        lineJoin: "round",
+      }).addTo(layer);
+
+      const kmLabel =
+        typeof alt.distanceMeters === "number"
+          ? `${(alt.distanceMeters / 1000).toFixed(1)} km`
+          : "";
+      const minLabel =
+        typeof alt.durationSeconds === "number"
+          ? `${Math.max(1, Math.round(alt.durationSeconds / 60))} min`
+          : "";
+      altLine.bindTooltip(`Alt route ${altIdx + 2}: ${minLabel} ${kmLabel}`.trim(), {
+        sticky: true,
+      });
+      altLine.on("click", () => {
+        onSelectAltRef.current?.(altIdx);
+      });
+    });
+
     if (routePath.length >= 2) {
       const splitIdx =
         vehiclePosition && routePath.length > 2
@@ -432,7 +497,42 @@ export default function DriverLiveMap({
         });
       }
     }
-  }, [mapReady, routePath, origin, destination, destinationLabel, vehiclePosition, tileStyle, isNavigating]);
+  }, [mapReady, routePath, alternateRoutes, origin, destination, destinationLabel, vehiclePosition, tileStyle, isNavigating]);
+
+  // Render nearby safe pull-over stop markers
+  useEffect(() => {
+    const layer = safeStopLayerRef.current;
+    const L = leafletRef.current;
+    if (!mapReady || !layer || !L) return;
+
+    layer.clearLayers();
+    for (const stop of safeStops) {
+      const icon = L.divIcon({
+        className: "sygnal-safe-stop-pin",
+        html: `<div style="width:24px;height:24px;border-radius:7px;background:#15120f;border:2px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.35);color:#ffffff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;">${safeStopGlyph(
+          stop.category
+        )}</div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+      const marker = L.marker([stop.lat, stop.lng], { icon, zIndexOffset: 650 }).addTo(layer);
+      const km = (stop.distanceMeters / 1000).toFixed(1);
+      marker.bindPopup(
+        `<div style="font-size:12px;line-height:1.4;max-width:210px">
+          <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#15120f;">
+            Safe Stop · ${escapeHtml(stop.category.replaceAll("_", " "))} ${
+          stop.isSimulated ? "(DEMO)" : "(LIVE)"
+        }
+          </div>
+          <div style="font-weight:700;margin-top:2px;">${escapeHtml(stop.name)}</div>
+          <div style="font-size:10px;color:#6b645c;">${escapeHtml(stop.subtitle)} · ${km} km away</div>
+        </div>`
+      );
+      marker.on("dblclick", () => {
+        onSelectStopRef.current?.(stop);
+      });
+    }
+  }, [mapReady, safeStops]);
 
   // Render active hazard markers
   useEffect(() => {

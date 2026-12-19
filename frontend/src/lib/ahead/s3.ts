@@ -6,24 +6,47 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 
+function firstEnv(...names: string[]): string | undefined {
+  for (const name of names) {
+    const val = process.env[name]?.trim();
+    if (val) return val;
+  }
+  return undefined;
+}
+
+function resolveS3Config() {
+  const region = firstEnv("S3_REGION", "AHEAD_S3_REGION", "AWS_REGION");
+  const bucket = firstEnv("S3_BUCKET", "AHEAD_S3_BUCKET", "AWS_S3_BUCKET");
+  const explicitKeyId = firstEnv("S3_ACCESS_KEY_ID", "AHEAD_S3_ACCESS_KEY_ID");
+  const explicitSecret = firstEnv("S3_SECRET_ACCESS_KEY", "AHEAD_S3_SECRET_ACCESS_KEY");
+
+  // On AWS Amplify / Lambda, AWS_ACCESS_KEY_ID is a temporary STS key paired with AWS_SESSION_TOKEN.
+  // Only use AWS_* static keys when explicit S3_* keys are absent and no STS session token is present.
+  const awsKeyId = process.env.AWS_ACCESS_KEY_ID?.trim();
+  const awsSecret = process.env.AWS_SECRET_ACCESS_KEY?.trim();
+  const hasStsToken = Boolean(process.env.AWS_SESSION_TOKEN?.trim());
+
+  const credentials =
+    explicitKeyId && explicitSecret
+      ? { accessKeyId: explicitKeyId, secretAccessKey: explicitSecret }
+      : awsKeyId && awsSecret && !hasStsToken
+      ? { accessKeyId: awsKeyId, secretAccessKey: awsSecret }
+      : undefined;
+
+  return { region, bucket, credentials, hasIamRole: hasStsToken };
+}
+
 export function isS3Configured(): boolean {
-  return Boolean(
-    process.env.AWS_REGION?.trim() &&
-      process.env.AWS_ACCESS_KEY_ID?.trim() &&
-      process.env.AWS_SECRET_ACCESS_KEY?.trim() &&
-      process.env.AWS_S3_BUCKET?.trim()
-  );
+  const { region, bucket, credentials, hasIamRole } = resolveS3Config();
+  return Boolean(region && bucket && (credentials || hasIamRole));
 }
 
 function getS3Client(): { client: S3Client; bucket: string } {
-  const region = process.env.AWS_REGION?.trim();
-  const accessKeyId = process.env.AWS_ACCESS_KEY_ID?.trim();
-  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY?.trim();
-  const bucket = process.env.AWS_S3_BUCKET?.trim();
+  const { region, bucket, credentials, hasIamRole } = resolveS3Config();
 
-  if (!region || !accessKeyId || !secretAccessKey || !bucket) {
+  if (!region || !bucket || (!credentials && !hasIamRole)) {
     throw new Error(
-      "Amazon S3 is not configured. Set AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_S3_BUCKET."
+      "Amazon S3 is not configured. Set S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY (or AWS_* locally)."
     );
   }
 
@@ -31,7 +54,7 @@ function getS3Client(): { client: S3Client; bucket: string } {
     bucket,
     client: new S3Client({
       region,
-      credentials: { accessKeyId, secretAccessKey },
+      ...(credentials ? { credentials } : {}),
     }),
   };
 }
@@ -84,12 +107,13 @@ export async function checkS3Health(): Promise<{
   bucket: string | null;
   error: string | null;
 }> {
-  const bucket = process.env.AWS_S3_BUCKET?.trim() || null;
+  const { bucket } = resolveS3Config();
+  const bucketName = bucket ?? null;
   if (!isS3Configured()) {
     return {
       configured: false,
       connected: false,
-      bucket,
+      bucket: bucketName,
       error: "AWS S3 credentials or bucket are not configured.",
     };
   }
@@ -98,11 +122,26 @@ export async function checkS3Health(): Promise<{
     await client.send(new HeadBucketCommand({ Bucket: b }));
     return { configured: true, connected: true, bucket: b, error: null };
   } catch (err) {
+    const meta = err as {
+      message?: string;
+      $metadata?: { httpStatusCode?: number };
+      $response?: { headers?: Record<string, string> };
+    };
+    const status = meta?.$metadata?.httpStatusCode;
+    const actualRegion = meta?.$response?.headers?.["x-amz-bucket-region"];
+    const detail =
+      status === 301 && actualRegion
+        ? `Bucket region mismatch (bucket is in ${actualRegion}).`
+        : status
+        ? `${meta?.message || "S3 error"} (HTTP ${status})`
+        : err instanceof Error
+        ? err.message
+        : "Failed to reach S3 bucket.";
     return {
       configured: true,
       connected: false,
-      bucket,
-      error: err instanceof Error ? err.message : "Failed to reach S3 bucket.",
+      bucket: bucketName,
+      error: detail,
     };
   }
 }

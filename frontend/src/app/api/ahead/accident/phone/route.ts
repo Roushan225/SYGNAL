@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { warnDriver } from "@/lib/ahead/accident";
+import { warnAuthority, warnDriver } from "@/lib/ahead/accident";
 import { getServerSession } from "@/lib/ahead/auth";
 import { placeOnDemoRoad, safeStopBefore } from "@/lib/ahead/demo-road";
 import { logStep } from "@/lib/ahead/response-log";
@@ -9,7 +9,7 @@ import { canAccessControlRoom } from "@/lib/ahead/scope";
 // alerts already sent from this server, so one detection does not ring the phone over and over
 const sent = new Set<string>();
 
-/** Sends the driver's Telegram warning, then the safe place to stop, for an alert the detector raised. It cannot send without that alert's ticket. */
+/** Sends the driver's Telegram warning, then the control room's, then the safe place to stop, for an alert the detector raised. It cannot send without that alert's ticket. */
 export async function POST(request: Request) {
   const session = await getServerSession();
   if (!session || !canAccessControlRoom(session.role)) {
@@ -26,6 +26,10 @@ export async function POST(request: Request) {
     sent.delete(alert.alertId);
     return NextResponse.json({ phone });
   }
+  // the control room's message carries the same words, so it must not arrive before the driver's
+  await new Promise((done) => setTimeout(done, 1500));
+  const authority = await warnAuthority(alert);
+  logStep(alert.alertId, "authority", authority.status === "sent");
   // a second message for drivers further back, when the road has a place to pull over
   const place = placeOnDemoRoad(alert.segmentId);
   const stop = place && safeStopBefore(place.km);

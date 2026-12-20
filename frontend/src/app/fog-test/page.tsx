@@ -899,6 +899,8 @@ const LIVE_CARS = [0.056, 0.05, 0.043, 0.046]; // km past the kilometre entered 
 const LIVE_SPEEDS = [CRUISE, CRUISE, 30, 0, 0];
 /** where in the tower shot the coordinates reach the office */
 const REACHED = TOWER + 22 * 0.31;
+/** where in the tower shot the warning light reaches the car behind; the shader flies it there by 0.96 */
+const TOUCHED = TOWER + 22 * 0.96;
 
 type Live = { state: "off" | "ready" | "signed-out" | "failed" | "found"; alertId?: string; lambda?: string; dynamo?: string; ticket?: string };
 
@@ -911,10 +913,9 @@ async function askDetector(): Promise<Live> {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        // no n8n messages; the phone is rung separately, when the car behind is warned
+        // no messages yet: Telegram waits until the warning reaches the car behind
         notify: false,
         fresh: true,
-        authority: true,
         road,
         readings: LIVE_CARS.flatMap((past, car) =>
           LIVE_SPEEDS.map((speedKmh, i) => ({ vehicleId: `scene-${car}`, km: (road ?? DEFAULT_ROAD).km + past, speedKmh, observedAt: now - (LIVE_SPEEDS.length - 1 - i) * 1000 }))
@@ -1099,7 +1100,7 @@ export default function FogTest() {
         asked = askDetector();
         void asked.then(setLive);
       }
-      if (isLive && asked && !rung && t >= ALERT) {
+      if (isLive && asked && !rung && t >= TOUCHED) {
         rung = true;
         void asked
           .then(async (found) => {

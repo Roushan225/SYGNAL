@@ -1,0 +1,74 @@
+/* The control room: the same night as the film. Cream words, red for danger, amber for warned, blue for patrol, green for clear. */
+.cr { --red: #ff4a3d; --amber: #ffc46b; --blue: #7cc4ff; --green: #5fe0a0; --cream: #f6ecdc; --dim: #aaa194; --line: rgba(246, 236, 220, 0.13);
+  position: relative; min-height: 100vh; display: flex; flex-direction: column; background: #080a0f; color: var(--cream); font-size: 16px; }
+.cr p, .cr h1, .cr h2, .cr ul { margin: 0; padding: 0; }
+.cr ul { list-style: none; }
+.cr a { color: inherit; text-decoration: none; }
+.cr :focus-visible { outline: 2px solid var(--cream); outline-offset: 4px; border-radius: 6px; }
+
+.cr-bar { position: relative; z-index: 20; display: flex; align-items: center; gap: 34px; padding: 20px 40px; }
+.cr-brand { display: flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 700; letter-spacing: -0.03em; }
+.cr-brand i { width: 11px; height: 11px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 16px 2px rgba(255, 59, 48, 0.7); }
+.cr-bar nav { display: flex; gap: 6px; align-items: center; }
+.cr-bar nav a, .cr-more summary { padding: 9px 16px; border-radius: 999px; color: var(--dim); font-weight: 500; cursor: pointer; transition: color 0.2s, background 0.2s; }
+.cr-bar nav a:hover, .cr-more summary:hover { color: var(--cream); }
+.cr-bar nav a[aria-current] { color: var(--cream); background: rgba(246, 236, 220, 0.1); }
+.cr-more { position: relative; margin-left: auto; }
+.cr-more summary { list-style: none; }
+.cr-more summary::-webkit-details-marker { display: none; }
+.cr-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 250px; padding: 10px; border-radius: 16px; background: #14171f; box-shadow: 0 0 0 1px var(--line), 0 30px 60px #000; display: grid; }
+.cr-menu a { padding: 10px 14px; border-radius: 10px; }
+.cr-menu a:hover { background: rgba(246, 236, 220, 0.08); }
+.cr-menu p { padding: 12px 14px 10px; margin-top: 8px; border-top: 1px solid var(--line); font-size: 14px; color: var(--dim); }
+
+/* the wall */
+.cr-wall { position: relative; flex: 1; min-height: 600px; display: flex; flex-direction: column; justify-content: space-between; margin-top: -84px; padding: 108px 40px 30px; overflow: hidden; }
+.cr-wall canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cr-wall::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 0 transparent; transition: box-shadow 0.9s; }
+.cr-wall.cr-alarm::after { box-shadow: inset 0 0 190px rgba(255, 40, 28, 0.42); }
+.cr-top, .cr-low { position: relative; z-index: 2; display: flex; justify-content: space-between; gap: 40px; }
+.cr-top { align-items: flex-start; }
+.cr-low { align-items: flex-end; }
+.cr h1 { font-size: clamp(44px, 5.6vw, 84px); line-height: 0.98; font-weight: 700; letter-spacing: -0.045em; text-wrap: balance; }
+.cr-top h1 { animation: cr-up 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.cr-alarm h1 { color: var(--red); }
+.cr-sub { margin-top: 14px !important; font-size: 19px; color: var(--dim); max-width: 34em; }
+.cr-now { text-align: right; white-space: nowrap; }
+.cr-now b { display: block; font-size: 42px; line-height: 1; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.cr-now p { margin-top: 10px; color: var(--dim); line-height: 1.5; }
+
+.cr-last { width: min(620px, 60%); }
+.cr-last h2 { font-size: 16px; font-weight: 600; color: var(--dim); margin-bottom: 6px; }
+.cr-last li a { display: grid; grid-template-columns: 1fr auto 112px; gap: 22px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); font-size: 17px; }
+.cr-last li a:hover { color: #fff; }
+.cr-last time { color: var(--dim); font-size: 15px; font-variant-numeric: tabular-nums; }
+.cr-st { font-size: 15px; font-weight: 600; text-align: right; }
+.cr-st.cr-open { color: var(--red); } .cr-st.cr-sent { color: var(--blue); } .cr-st.cr-done { color: var(--green); }
+.cr-act { text-align: center; }
+.cr-big { display: inline-block; min-width: 270px; box-sizing: border-box; padding: 20px 34px; border: 0; border-radius: 999px; background: #e10600; color: #fff !important; font: inherit; font-size: 21px; font-weight: 700; cursor: pointer; transition: background 0.2s, transform 0.15s; }
+.cr-big:hover { background: #ff1d16; }
+.cr-big:active { transform: scale(0.97); }
+.cr-act p { margin-top: 10px; font-size: 14px; color: var(--dim); }
+
+/* pages with their own layout */
+.cr-work { width: 100%; max-width: 1440px; box-sizing: border-box; margin: 0 auto; padding: 20px 40px 60px; }
+
+.cr .cr-work h1 { font-size: 38px; line-height: 1.15; letter-spacing: -0.03em; }
+
+/* the incident list */
+.cr-page { width: min(1180px, 100%); box-sizing: border-box; margin: 0 auto; padding: 34px 40px 70px; display: grid; gap: 44px; }
+.cr-page h1 { font-size: clamp(40px, 4.6vw, 64px); }
+.cr-page h2 { font-size: 21px; font-weight: 600; margin-bottom: 8px; }
+.cr-row { scroll-margin: 60vh; display: flex; justify-content: space-between; align-items: center; gap: 30px; padding: 20px 0; border-top: 1px solid var(--line); }
+.cr-row > div > p:first-child { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
+.cr-row > div > p + p { margin-top: 5px; color: var(--dim); }
+.cr-row:target { background: linear-gradient(90deg, rgba(255, 74, 61, 0.16), transparent); box-shadow: -18px 0 0 rgba(255, 74, 61, 0.16), inset 3px 0 0 var(--red); padding-left: 18px; }
+.cr-page summary { cursor: pointer; padding: 16px 0; border-top: 1px solid var(--line); color: var(--dim); }
+.cr-page summary:hover { color: var(--cream); }
+
+@keyframes cr-up { from { opacity: 0; transform: translateY(18px); filter: blur(8px); } }
+@media (max-width: 900px) {
+  .cr-bar { flex-wrap: wrap; gap: 12px; padding: 16px 20px; } .cr-bar nav { order: 3; width: 100%; overflow-x: auto; }
+  .cr-wall { margin-top: 0; padding: 20px; gap: 340px; } .cr-top, .cr-low { flex-direction: column; align-items: stretch; } .cr-now { text-align: left; } .cr-last { width: 100%; } .cr-last li a { grid-template-columns: 1fr auto; } .cr-last time { display: none; } .cr-page, .cr-work { padding-inline: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .cr * { animation: none !important; transition: none !important; } }

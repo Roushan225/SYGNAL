@@ -168,9 +168,9 @@ export default function Hero() {
           <Link href="/login" className="h-btn sm" style={{ background: "transparent", color: "var(--navy)", border: "1px solid var(--border)" }}>
             Open AHEAD
           </Link>
-          <button type="button" className="h-btn sm" onClick={() => handleNav("story")}>
+          <a href="/intro" className="h-btn sm">
             Watch the demo
-          </button>
+          </a>
         </div>
       </nav>
 
@@ -198,10 +198,10 @@ export default function Hero() {
             SYGNAL spots traffic that has suddenly stopped in fog and warns the cars behind, 250 to 300 metres before they could see it. No app needed.
           </p>
           <div className="h-cta">
-            <button type="button" className="h-btn" onClick={() => handleNav("story")}>
+            <a href="/intro" className="h-btn">
               Watch the demo
               <Arrow />
-            </button>
+            </a>
           </div>
         </div>
       </div>

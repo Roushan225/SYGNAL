@@ -17,27 +17,27 @@ export const PROJECT_LINKS = {
 
 export const TEAM_MEMBERS: TeamMember[] = [
   {
-    name: "Dev Chalana",
-    role: "Technical Lead",
-    summary: "Project lead for SYGNAL in the WeMakeDevs × AWS Winter Hacks submission.",
-    initials: "DC",
-  },
-  {
     name: "Raunak Srivastava",
-    role: "Team Member",
-    summary: "Core contributor to the SYGNAL fog-crash early-warning project.",
+    role: "Team Lead",
+    summary: "Leads the SYGNAL team in the WeMakeDevs × AWS Winter Hacks.",
     initials: "RS",
   },
   {
+    name: "Dev Chalana",
+    role: "Technical Architect · AWS",
+    summary: "Designed the system architecture and works on the AWS side.",
+    initials: "DC",
+  },
+  {
     name: "Saima Akhtar",
-    role: "Team Member",
-    summary: "Core contributor to the SYGNAL web implementation and handover delivery.",
+    role: "Core Designer · Developer",
+    summary: "Leads the design and handles part of the technical build.",
     initials: "SA",
   },
   {
     name: "Roushan Kumar",
-    role: "Team Member",
-    summary: "Core contributor to the SYGNAL fog-crash early-warning project.",
+    role: "Backend · AWS",
+    summary: "Works on the backend and the AWS side.",
     initials: "RK",
   },
 ];

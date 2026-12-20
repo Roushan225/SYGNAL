@@ -1,56 +1,9 @@
 import { NextResponse } from "next/server";
+import { DEMO_SAFE_STOPS } from "@/lib/ahead/demo-road";
 import type { SafeStop, SafeStopCategory, SafeStopsResponse } from "@/lib/ahead/map-provider";
 
 const CACHE_TTL_MS = 120_000;
 const stopsCache = new Map<string, { expiresAt: number; payload: SafeStopsResponse }>();
-
-const DEMO_CORRIDOR_SAFE_STOPS: Array<Omit<SafeStop, "distanceMeters">> = [
-  {
-    id: "sim-stop-km18",
-    name: "KM 18 Overpass Plaza & Parking",
-    subtitle: "Zone A · Lit pull-off bay (Demo)",
-    category: "parking",
-    lat: 27.946,
-    lng: 77.5815,
-    isSimulated: true,
-  },
-  {
-    id: "sim-stop-km22",
-    name: "KM 22 Fuel Station & Rest Bay",
-    subtitle: "Zone B entry · Safe stop before fog basin (Demo)",
-    category: "fuel",
-    lat: 27.918,
-    lng: 77.601,
-    isSimulated: true,
-  },
-  {
-    id: "sim-stop-km27",
-    name: "KM 27 Emergency Police Post & Medical Bay",
-    subtitle: "Zone B · Highway patrol & first aid (Demo)",
-    category: "police",
-    lat: 27.873,
-    lng: 77.638,
-    isSimulated: true,
-  },
-  {
-    id: "sim-stop-km34",
-    name: "KM 34 Highway Service Plaza",
-    subtitle: "Zone C entry · Fuel, restrooms & parking (Demo)",
-    category: "rest_area",
-    lat: 27.819,
-    lng: 77.679,
-    isSimulated: true,
-  },
-  {
-    id: "sim-stop-km42",
-    name: "KM 42 South Toll Hospital & Rest Stop",
-    subtitle: "Zone C · Emergency care & safe bay (Demo)",
-    category: "hospital",
-    lat: 27.768,
-    lng: 77.717,
-    isSimulated: true,
-  },
-];
 
 function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6_371_000;
@@ -144,7 +97,7 @@ export async function GET(request: Request) {
   }
 
   if (demo) {
-    const stops: SafeStop[] = DEMO_CORRIDOR_SAFE_STOPS.map((s) => ({
+    const stops: SafeStop[] = DEMO_SAFE_STOPS.map((s) => ({
       ...s,
       distanceMeters: Math.round(haversineMeters(lat, lng, s.lat, s.lng)),
     })).sort((a, b) => a.distanceMeters - b.distanceMeters);

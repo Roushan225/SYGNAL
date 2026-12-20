@@ -367,6 +367,24 @@ export async function getCameraById(cameraId: string): Promise<Camera | null> {
   };
 }
 
+/** The officer's step on a detector accident. */
+export async function setAccidentStatus(id: string, status: "patrol_sent" | "cleared"): Promise<boolean> {
+  if (!id.startsWith("acc-")) return false;
+  if (!isDatabaseConfigured()) {
+    const hazard = listHazards().find((h) => h.hazardId === id);
+    if (hazard) hazard.operatorNote = status;
+    return Boolean(hazard);
+  }
+  const res = await queryDb("UPDATE incidents SET status = $2 WHERE id = $1", [id, status]);
+  forgetCachedIncidents();
+  return res.rowCount === 1;
+}
+
+/** Call after filing an incident, so the queue shows it at once. */
+export function forgetCachedIncidents() {
+  getTopoCache().incidents = undefined;
+}
+
 export async function getIncidentsFromDb(): Promise<OperationalAlert[]> {
   if (!isDatabaseConfigured()) {
     return listHazards().map((h) => ({
@@ -378,7 +396,9 @@ export async function getIncidentsFromDb(): Promise<OperationalAlert[]> {
       title: h.title,
       severity: h.severity === "high" ? "high" : h.severity === "warning" ? "medium" : "low",
       status:
-        h.status === "pending_operator_review"
+        h.operatorNote === "patrol_sent" || h.operatorNote === "cleared"
+          ? h.operatorNote
+          : h.status === "pending_operator_review"
           ? "pending_verification"
           : h.status === "approved" || h.status === "published"
           ? "confirmed"

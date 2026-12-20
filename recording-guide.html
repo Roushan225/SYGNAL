@@ -18,9 +18,9 @@ code{background:#000;padding:2px 6px;border-radius:4px;font-size:.88em;overflow-
 :focus-visible{outline:3px solid #ff9900;outline-offset:2px}
 @media(max-width:760px){.shot{grid-template-columns:1fr;gap:10px}.bar{flex-direction:column;height:auto}.bar a{flex:none!important;padding:10px 12px}}
 </style></head><body>
-<header><h1>Recording guide: 2 minutes 50 seconds</h1>
+<header><h1>Recording guide: 2 minutes 56 seconds</h1>
 <p>One real crash runs through the whole video. It starts in the film, AWS detects it, phones buzz, and the control room sends help. Record it as one real run, then cut it together in this order.</p>
-<nav class="bar" aria-label="Shots"><a style="flex:14" href="#s1">Problem</a><a style="flex:10" href="#s2">Setup</a><a class="film" style="flex:57" href="#s3">Film, with AWS and the phone shown small on top</a><a class="aws" style="flex:22" href="#s4">AWS live</a><a style="flex:28" href="#s5">Control room</a><a style="flex:13" href="#s6">Driver map</a><a style="flex:13" href="#s7">Clear</a><a style="flex:17" href="#s8">Close</a></nav>
+<nav class="bar" aria-label="Shots"><a style="flex:6" href="#s0">Title</a><a style="flex:14" href="#s1">Problem</a><a style="flex:10" href="#s2">Setup</a><a class="film" style="flex:57" href="#s3">Film, with AWS and the phone shown small on top</a><a class="aws" style="flex:22" href="#s4">AWS live</a><a style="flex:28" href="#s5">Control room</a><a style="flex:13" href="#s6">Driver map</a><a style="flex:13" href="#s7">Clear</a><a style="flex:17" href="#s8">Close</a></nav>
 </header>
 
 <div class="band"><section><h2>Three recordings at the same time</h2><div class="two">
@@ -31,7 +31,7 @@ code{background:#000;padding:2px 6px;border-radius:4px;font-size:.88em;overflow-
 <section><h2>Before you press record</h2><div id="checks">
 <label><input type="checkbox" id="c1"><span>Run the whole thing once with nothing recorded. It wakes everything up. It sends four real Telegram messages, so agree on it first.</span></label>
 <label><input type="checkbox" id="c2"><span>Wait at least 60 seconds after any run. A repeat inside 60 seconds is blocked on purpose.</span></label>
-<label><input type="checkbox" id="c3"><span>On the Mac, sign in to the control room and open each page once: <code>/fog-test/setup</code>, <code>/dashboard</code>, <code>/driver</code>, <code>/dashboard/incidents</code>.</span></label>
+<label><input type="checkbox" id="c3"><span>On the Mac, sign in to the control room and open each page once: <code>/intro</code>, <code>/fog-test/setup</code>, <code>/dashboard</code>, <code>/driver</code>, <code>/dashboard/incidents</code>.</span></label>
 <label><input type="checkbox" id="c4"><span>Make the browser full screen and turn on Do Not Disturb. Clear the old messages out of view in Telegram.</span></label>
 <label><input type="checkbox" id="c5"><span>On the second laptop, start the live log just before the run. It stops by itself after 15 idle minutes.</span></label>
 <label><input type="checkbox" id="c6"><span>The setup page shows a green "Ready to go".</span></label></div></section>
@@ -65,17 +65,18 @@ code{background:#000;padding:2px 6px;border-radius:4px;font-size:.88em;overflow-
 
 <script>{
 const S=[
-["s1","0:00 – 0:14","The homepage, top of the page. Scroll slowly, or hold still.",["Every winter, fog turns Indian highways blind.","One car stops, and the cars behind have no idea. By the time a driver sees the tail lights, it's too late to brake.","This is SYGNAL."]],
-["s2","0:14 – 0:22","Setup page: road, km 24, the green \"Ready to go\". Press Start.",["We'll simulate one crash, at kilometre 24.","The detection and every message after it are live."]],
-["s3","0:22 – 0:32","The film: the drive, the crash, then black.",["*Say nothing until the screen goes black.","Nobody warned this driver."]],
-["","0:32 – 0:40","Coordinates rise to the tower.",["Phone towers can already tell where phones are.","Here, four phones doing 72 suddenly stop moving."]],
-["","0:40 – 0:54","The SYGNAL office. Show the live AWS log small in a corner as the line appears, then the authority message on the phone.",["That pattern goes to AWS Lambda, running right now. It calls it an accident.","DynamoDB saves the alert and blocks repeats. The highway authority already has the message.","And only the cars behind get a warning."]],
-["","0:54 – 1:19","The car behind. Show the real phone buzzing in a corner.",["Now you're in the car behind.","*Say nothing from 0:56 to 1:04. The phone rings and the warning speaks.","Same road. Same fog. This time, the driver knew.","*Let \"Stopped in time\" and the title play without words."]],
-["s4","1:19 – 1:41","Full-screen AWS. First the live log line, then the row in DynamoDB. Zoom in on both.",["And this is that same crash, inside AWS.","Lambda saw four vehicles stop at kilometre 24, and called it an accident.","This is the alert it saved. Same ID in the film, in the log, and in the database."]],
-["s5","1:41 – 2:09","The control room turns red, the accident screen opens, then Send patrol. Show the police message on the phone.",["The control room didn't have to look for it. The road turned red by itself.","*Let the Amazon Polly voice speak for a few seconds.","Amazon Polly reads the accident out loud. One click, and the nearest police post gets the location."]],
-["s6","2:09 – 2:22","The driver map: the car slows and reaches the safe stop. Speed this clip up if needed.",["Drivers further back are guided off the road, to a fuel station two kilometres before the crash."]],
-["s7","2:22 – 2:33","Press Road cleared, traffic moves again, then the Incidents page.",["Road cleared. Traffic moves again, and the incident stays on record in Amazon RDS."]],
-["s8","2:33 – 2:50","The homepage section \"Built on AWS\", then the SYGNAL name.",["The cars here are simulated, and warning every phone through towers needs a telecom partner.","But the detection, the alerts and the messages were all live.","SYGNAL. The warning arrives before the fog clears."]]];
+["s0","0:00 – 0:06","Open <code>/intro</code> in full screen. SYGNAL draws itself on white with the team names. Press <strong>R</strong> to replay. Press <strong>Enter</strong> to go to the homepage.",["*Start recording, then press R.","Hello, AWS team. We are SYGNAL."]],
+["s1","0:06 – 0:20","The homepage, top of the page. Scroll slowly, or hold still.",["Every winter, fog turns Indian highways blind.","One car stops, and the cars behind have no idea. By the time a driver sees the tail lights, it's too late to brake.","This is the problem we solve."]],
+["s2","0:20 – 0:28","Setup page: road, km 24, the green \"Ready to go\". Press Start.",["We'll simulate one crash, at kilometre 24.","The detection and every message after it are live."]],
+["s3","0:28 – 0:38","The film: the drive, the crash, then black.",["*Say nothing until the screen goes black.","Nobody warned this driver."]],
+["","0:38 – 0:46","Coordinates rise to the tower.",["Phone towers can already tell where phones are.","Here, four phones doing 72 suddenly stop moving."]],
+["","0:46 – 1:00","The SYGNAL office. Show the live AWS log small in a corner as the line appears, then the authority message on the phone.",["That pattern goes to AWS Lambda, running right now. It calls it an accident.","DynamoDB saves the alert and blocks repeats. The highway authority already has the message.","And only the cars behind get a warning."]],
+["","1:00 – 1:25","The car behind. Show the real phone buzzing in a corner.",["Now you're in the car behind.","*Say nothing from 1:02 to 1:10. The phone rings and the warning speaks.","Same road. Same fog. This time, the driver knew.","*Let \"Stopped in time\" and the title play without words."]],
+["s4","1:25 – 1:47","Full-screen AWS. First the live log line, then the row in DynamoDB. Zoom in on both.",["And this is that same crash, inside AWS.","Lambda saw four vehicles stop at kilometre 24, and called it an accident.","This is the alert it saved. Same ID in the film, in the log, and in the database."]],
+["s5","1:47 – 2:15","The control room turns red, the accident screen opens, then Send patrol. Show the police message on the phone.",["The control room didn't have to look for it. The road turned red by itself.","*Let the Amazon Polly voice speak for a few seconds.","Amazon Polly reads the accident out loud. One click, and the nearest police post gets the location."]],
+["s6","2:15 – 2:28","The driver map: the car slows and reaches the safe stop. Speed this clip up if needed.",["Drivers further back are guided off the road, to a fuel station two kilometres before the crash."]],
+["s7","2:28 – 2:39","Press Road cleared, traffic moves again, then the Incidents page.",["Road cleared. Traffic moves again, and the incident stays on record in Amazon RDS."]],
+["s8","2:39 – 2:56","The homepage section \"Built on AWS\", then the SYGNAL name.",["The cars here are simulated, and warning every phone through towers needs a telecom partner.","But the detection, the alerts and the messages were all live.","SYGNAL. The warning arrives before the fog clears."]]];
 document.getElementById("shots").innerHTML=S.map(([id,t,see,say])=>`<article class="shot"${id?` id="${id}"`:""}><div class="time">${t}</div><div><p>${see}</p></div><div class="say">${say.map(l=>l[0]=="*"?`<p class="quiet">${l.slice(1)}</p>`:`<p>${l}</p>`).join("")}</div></article>`).join("");
 document.querySelectorAll("#checks input").forEach(i=>{try{i.checked=localStorage[i.id]=="1"}catch{}i.onchange=()=>{try{localStorage[i.id]=i.checked?"1":"0"}catch{}}});
 }</script></body></html>

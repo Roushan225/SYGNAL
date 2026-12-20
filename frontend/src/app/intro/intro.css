@@ -1,0 +1,18 @@
+.in { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4vmin; background: #fff; color: #15120f; text-align: center; cursor: none; font-family: var(--font-sans), system-ui, sans-serif; }
+.in-name { position: relative; width: min(76vw, 118vh); margin: 0; }
+.in-name svg { display: block; width: 100%; overflow: visible; }
+.in-name path { fill: none; stroke: #e10600; stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: in-draw 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.in-dot { position: absolute; left: -5.5%; top: 42%; width: 3.2%; aspect-ratio: 1; border-radius: 50%; background: #e10600; opacity: 0; animation: in-pop 0.5s 0.1s ease-out forwards, in-ping 2.4s 3s ease-out infinite; }
+.in p { margin: 0; }
+.in-line, .in-hello, .in-team li, .in-event { opacity: 0; animation: in-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.in-line { margin-top: 3.5vmin !important; font-size: clamp(18px, 3.4vmin, 40px); animation-delay: 2.9s; }
+.in-hello { margin-top: 7vmin !important; font-family: var(--font-display), Georgia, serif; font-size: clamp(30px, 6.6vmin, 76px); line-height: 1.1; animation-delay: 3.6s; }
+.in-team { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vmin 4vmin; margin: 3vmin 0 0; padding: 0; list-style: none; font-size: clamp(15px, 2.6vmin, 30px); font-weight: 500; }
+.in-event { margin-top: 6vmin !important; font-size: clamp(13px, 2vmin, 22px); color: #6b645c; animation-delay: 5.2s; }
+@keyframes in-draw { from { opacity: 1; stroke-dashoffset: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes in-rise { from { opacity: 0; transform: translateY(1.6vmin); } to { opacity: 1; transform: none; } }
+@keyframes in-pop { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+@keyframes in-ping { from { box-shadow: 0 0 0 0 rgba(225, 6, 0, 0.45); } 70%, to { box-shadow: 0 0 0 3vmin rgba(225, 6, 0, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .in * { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+}

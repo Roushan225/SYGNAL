@@ -1,31 +1,33 @@
-/* SYGNAL Driver Cockpit — obsidian black & signal red with high-contrast readability.
-   Scoped strictly to .sygnal-cockpit so other dashboard views stay untouched. */
+/* SYGNAL Driver Cockpit — matched to the Road & Weather Intelligence night-highway palette:
+   Midnight Obsidian (#080a0d), Carbon (#0e1116), Signal Red (#ef1200),
+   Ember (#ff5a36), Headlight Gold (#f2c483), Patrol Blue (#7cb7ff), Cleared Emerald (#4ade80).
+   Scoped strictly to .sygnal-cockpit. */
 
 .sygnal-cockpit {
-  background: #0a0a0c;
-  color: #f8f8fa;
+  background: radial-gradient(ellipse 65% 32% at 75% 0%, rgba(239, 18, 0, 0.08), transparent 65%), #080a0d;
+  color: #f8f9fb;
   color-scheme: dark;
-  --sc-bg: #0a0a0c;
-  --sc-surface: #15151a;
-  --sc-inset: #1f1f27;
-  --sc-line: rgba(255, 255, 255, 0.14);
-  --sc-line-soft: rgba(255, 255, 255, 0.1);
+  --sc-bg: #080a0d;
+  --sc-surface: #0e1116;
+  --sc-inset: #151921;
+  --sc-line: rgba(255, 255, 255, 0.12);
+  --sc-line-soft: rgba(255, 255, 255, 0.09);
   --sc-line-strong: rgba(255, 255, 255, 0.28);
   --sc-text: #ffffff;
-  --sc-text-soft: #e4e4ec;
-  --sc-muted: #c2c2ce;
-  --sc-red: #e10600;
-  --sc-red-text: #ff6961;
-  --sc-red-wash: rgba(225, 6, 0, 0.14);
-  --sc-red-border: rgba(255, 75, 66, 0.5);
+  --sc-muted: #c8cdd6;
+  --sc-red: #ef1200;
+  --sc-red-soft: #ff7d73;
+  --sc-gold: #f2c483;
+  --sc-blue: #7cb7ff;
+  --sc-green: #4ade80;
 }
 
 /* Header instrument strip */
 .sygnal-cockpit header {
-  background: rgba(10, 10, 13, 0.96) !important;
-  border-bottom: 1px solid var(--sc-line) !important;
-  padding-top: 0.55rem !important;
-  padding-bottom: 0.55rem !important;
+  background: rgba(9, 11, 15, 0.96) !important;
+  border-bottom: 1px solid rgba(239, 18, 0, 0.22) !important;
+  padding-top: 0.6rem !important;
+  padding-bottom: 0.6rem !important;
 }
 
 .sygnal-cockpit header a,
@@ -35,21 +37,21 @@
 
 .sygnal-cockpit header nav button,
 .sygnal-cockpit header nav a[class*="rounded-full"] {
-  background: #141419 !important;
+  background: #13161c !important;
   border: 1px solid var(--sc-line) !important;
-  border-radius: 6px !important;
-  color: #f4f4f6 !important;
+  border-radius: 9999px !important;
+  color: #eef0f5 !important;
   font-size: 11px !important;
   font-weight: 600 !important;
-  letter-spacing: 0.04em !important;
-  padding: 0.38rem 0.78rem !important;
+  letter-spacing: 0.02em !important;
+  padding: 0.4rem 0.9rem !important;
 }
 
 .sygnal-cockpit header nav button:hover,
 .sygnal-cockpit header nav a[class*="rounded-full"]:hover {
-  border-color: var(--sc-line-strong) !important;
-  color: #ffffff !important;
-  background: #202028 !important;
+  border-color: rgba(242, 196, 131, 0.65) !important;
+  color: var(--sc-gold) !important;
+  background: #1b1f27 !important;
 }
 
 .sygnal-cockpit header nav button[class*="bg-[#e10600]"],
@@ -57,6 +59,7 @@
   background: var(--sc-red) !important;
   border-color: var(--sc-red) !important;
   color: #ffffff !important;
+  box-shadow: 0 6px 20px rgba(239, 18, 0, 0.32) !important;
 }
 
 /* Map & sidebar layout */
@@ -69,7 +72,7 @@
   padding-right: 0.4rem !important;
 }
 
-/* Clearly visible slim dark scrollbar so users notice scrollable content */
+/* Visible slim dark scrollbar with red hover */
 .sygnal-cockpit aside::-webkit-scrollbar,
 .sygnal-cockpit aside *::-webkit-scrollbar {
   width: 6px;
@@ -84,7 +87,7 @@
 
 .sygnal-cockpit aside::-webkit-scrollbar-thumb,
 .sygnal-cockpit aside *::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.24);
   border-radius: 999px;
 }
 
@@ -96,42 +99,94 @@
 .sygnal-cockpit aside,
 .sygnal-cockpit aside * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) rgba(255, 255, 255, 0.03);
+  scrollbar-color: rgba(255, 255, 255, 0.24) rgba(255, 255, 255, 0.03);
 }
 
-/* Elevated dark carbon cards — clearly distinct planes on obsidian canvas */
+/* Base elevated dark cards matching Weather Intelligence */
 .sygnal-cockpit section,
 .sygnal-cockpit .sygnal-map-shell {
   background: var(--sc-surface) !important;
   border: 1px solid var(--sc-line) !important;
-  border-radius: 10px !important;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36) !important;
   color: var(--sc-text) !important;
 }
 
 .sygnal-cockpit section {
   padding: 1rem 1.05rem !important;
-  border-top: 2px solid rgba(255, 255, 255, 0.14) !important;
 }
 
-/* Active hazard card — bold crimson wash & razor left red edge */
+/* Semantic gradient accents matching the Weather Intelligence cards */
+.sygnal-cockpit aside > section:first-child {
+  background: linear-gradient(145deg, rgba(42, 8, 10, 0.65) 0%, #0e1116 58%, #0a0d11 100%) !important;
+  border-color: rgba(239, 18, 0, 0.3) !important;
+}
+
+.sygnal-cockpit section[aria-label="Safe pull-over stops nearby"] {
+  background: linear-gradient(145deg, rgba(43, 32, 17, 0.55) 0%, #0f1116 60%, #0b0d10 100%) !important;
+  border-color: rgba(242, 196, 131, 0.32) !important;
+}
+
+.sygnal-cockpit section[aria-label="Safe pull-over stops nearby"] h2 {
+  color: var(--sc-gold) !important;
+}
+
+.sygnal-cockpit section[aria-label="Live route weather"] {
+  background: linear-gradient(145deg, rgba(16, 34, 56, 0.6) 0%, #0f1218 55%, #0b0d10 100%) !important;
+  border-color: rgba(124, 183, 255, 0.3) !important;
+}
+
+.sygnal-cockpit section[aria-label="Live route weather"] h2 {
+  color: var(--sc-blue) !important;
+}
+
+/* Weather metric tiles: Emerald (Visibility), Patrol Blue (Humidity), Crimson (Wind) */
+.sygnal-cockpit section[aria-label="Live route weather"] .grid.grid-cols-3 > div:nth-child(1) {
+  background: linear-gradient(160deg, rgba(14, 38, 25, 0.85), #0e1412) !important;
+  border-color: rgba(74, 222, 128, 0.35) !important;
+}
+.sygnal-cockpit section[aria-label="Live route weather"] .grid.grid-cols-3 > div:nth-child(1) p:first-child {
+  color: var(--sc-green) !important;
+}
+
+.sygnal-cockpit section[aria-label="Live route weather"] .grid.grid-cols-3 > div:nth-child(2) {
+  background: linear-gradient(160deg, rgba(16, 34, 56, 0.88), #0f131a) !important;
+  border-color: rgba(124, 183, 255, 0.38) !important;
+}
+.sygnal-cockpit section[aria-label="Live route weather"] .grid.grid-cols-3 > div:nth-child(2) p:first-child {
+  color: var(--sc-blue) !important;
+}
+
+.sygnal-cockpit section[aria-label="Live route weather"] .grid.grid-cols-3 > div:nth-child(3) {
+  background: linear-gradient(160deg, rgba(51, 11, 20, 0.85), #130e10) !important;
+  border-color: rgba(255, 107, 97, 0.38) !important;
+}
+.sygnal-cockpit section[aria-label="Live route weather"] .grid.grid-cols-3 > div:nth-child(3) p:first-child {
+  color: var(--sc-red-soft) !important;
+}
+
+.sygnal-cockpit section[aria-label="Active driver warnings"] {
+  border-color: rgba(239, 18, 0, 0.25) !important;
+}
+
+/* Active hazard card — rich wine-to-obsidian crimson wash */
 .sygnal-cockpit article[role="status"] {
-  background: linear-gradient(90deg, rgba(225, 6, 0, 0.22) 0%, rgba(30, 14, 16, 0.96) 72%) !important;
-  border: 1px solid rgba(255, 75, 66, 0.45) !important;
+  background: linear-gradient(95deg, rgba(56, 11, 14, 0.92) 0%, rgba(22, 14, 16, 0.96) 72%) !important;
+  border: 1px solid rgba(255, 90, 54, 0.42) !important;
   border-left: 4px solid var(--sc-red) !important;
-  border-radius: 8px !important;
+  border-radius: 10px !important;
   padding: 0.9rem !important;
 }
 
-/* Section headings: crisp readable labels (never dim gray) */
+/* Section headings: crisp high-contrast labels */
 .sygnal-cockpit h2 {
   font-size: 11px !important;
   letter-spacing: 0.12em !important;
-  color: #f0f0f5 !important;
+  color: #f4f5f8 !important;
   font-weight: 800 !important;
 }
 
-/* High-contrast text normalization across the right panel */
+/* High-contrast text normalization */
 .sygnal-cockpit :is([class~="text-[#15120f]"], [class~="text-[#2d2722]"], [class~="text-[#3a342e]"]) {
   color: var(--sc-text) !important;
 }
@@ -142,10 +197,10 @@
 
 .sygnal-cockpit [class~="text-[#e10600]"],
 .sygnal-cockpit [class~="text-[#a30500]"] {
-  color: var(--sc-red-text) !important;
+  color: var(--sc-red-soft) !important;
 }
 
-/* Boost readability of micro-text sizes inside right panel */
+/* Readability scale boost inside right cockpit */
 .sygnal-cockpit aside p.font-bold,
 .sygnal-cockpit aside h3 {
   font-size: 13px !important;
@@ -164,11 +219,11 @@
 }
 
 .sygnal-cockpit aside span[class~="text-base"] {
-  font-size: 1.35rem !important;
+  font-size: 1.45rem !important;
   color: #ffffff !important;
 }
 
-/* Crisp numeric alignment */
+/* Numeric telemetry alignment */
 .sygnal-cockpit .font-mono,
 .sygnal-cockpit time,
 .sygnal-cockpit span[class*="font-black"] {
@@ -180,7 +235,7 @@
   border-color: var(--sc-line-soft) !important;
 }
 
-/* Elevated inner rows & weather metric tiles */
+/* Elevated inner rows */
 .sygnal-cockpit [class~="bg-[#f7f5f1]"],
 .sygnal-cockpit [class~="bg-[#f3efe8]"] {
   background: var(--sc-inset) !important;
@@ -193,39 +248,39 @@
 
 /* Prevent white-on-white anywhere inside Schematic view, buttons, legends, or popups */
 .sygnal-cockpit :is([class~="bg-white"], [class~="bg-white/95"], [class~="bg-white/90"]) {
-  background-color: #191920 !important;
-  border-color: rgba(255, 255, 255, 0.18) !important;
+  background-color: #161921 !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
 }
 
 .sygnal-cockpit :is(button[class~="bg-white"], button[class~="bg-white/95"]) {
-  color: #f4f4f6 !important;
-  border-radius: 6px !important;
+  color: #f4f5f8 !important;
+  border-radius: 9999px !important;
 }
 
 .sygnal-cockpit :is(button[class~="bg-white"], button[class~="bg-white/95"]):hover {
-  background-color: #262630 !important;
-  border-color: var(--sc-red) !important;
-  color: #ffffff !important;
+  background-color: #202530 !important;
+  border-color: var(--sc-gold) !important;
+  color: var(--sc-gold) !important;
 }
 
 .sygnal-cockpit [class~="bg-[#15120f]"] {
-  background-color: #2d2d38 !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
+  background-color: #252a35 !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
   color: #ffffff !important;
 }
 
 .sygnal-cockpit [class~="bg-[#fff6f5]"],
 .sygnal-cockpit [class~="bg-[#fff5f5]"] {
-  background: var(--sc-red-wash) !important;
-  border-color: var(--sc-red-border) !important;
+  background: rgba(239, 18, 0, 0.14) !important;
+  border-color: rgba(255, 90, 54, 0.45) !important;
 }
 
-/* High-contrast search input & selects */
+/* Search input & selects matching Weather Intelligence pills */
 .sygnal-cockpit input,
 .sygnal-cockpit select {
-  background: #0e0e13 !important;
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
-  border-radius: 6px !important;
+  background: #0c0f14 !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border-radius: 9999px !important;
   color: #ffffff !important;
   font-size: 13px !important;
 }
@@ -233,25 +288,24 @@
 .sygnal-cockpit input:focus,
 .sygnal-cockpit select:focus {
   border-color: var(--sc-red) !important;
-  background: #121218 !important;
+  background: #101319 !important;
 }
 
 .sygnal-cockpit input::placeholder {
-  color: #9e9eac !important;
+  color: #9ca3b0 !important;
 }
 
-/* Action buttons — sharp, clearly clickable */
+/* Action buttons — signature pill buttons from SYGNAL Road & Weather */
 .sygnal-cockpit aside button[type="submit"],
 .sygnal-cockpit aside button[class*="bg-[#15120f]"] {
-  background: #272731 !important;
+  background: #1d222c !important;
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
-  border-radius: 6px !important;
+  border-radius: 9999px !important;
   color: #ffffff !important;
   font-size: 11px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.04em !important;
-  padding-top: 0.42rem !important;
-  padding-bottom: 0.42rem !important;
+  letter-spacing: 0.03em !important;
+  padding: 0.42rem 0.9rem !important;
 }
 
 .sygnal-cockpit aside button[type="submit"]:hover,
@@ -262,29 +316,29 @@
 
 .sygnal-cockpit button[class*="bg-[#e10600]"] {
   background: var(--sc-red) !important;
-  border-radius: 6px !important;
+  border-radius: 9999px !important;
   color: #ffffff !important;
-  box-shadow: none !important;
+  box-shadow: 0 6px 22px rgba(239, 18, 0, 0.38) !important;
 }
 
 .sygnal-cockpit button[class*="bg-[#e10600]"]:hover {
-  background: #ff221a !important;
+  background: #ff2b1a !important;
 }
 
 /* Map toolbar */
 .sygnal-cockpit .sygnal-map-toolbar {
-  background: #0d0d11 !important;
+  background: linear-gradient(90deg, #160a0b 0%, #0d1015 45%, #0c1016 100%) !important;
   border-bottom: 1px solid var(--sc-line) !important;
-  padding: 0.45rem 0.7rem !important;
+  padding: 0.5rem 0.75rem !important;
 }
 
 .sygnal-cockpit .sygnal-map-toolbar button {
-  border-radius: 5px !important;
+  border-radius: 9999px !important;
 }
 
 .sygnal-cockpit .sygnal-map-toolbar [class~="bg-white"] {
-  background: #1a1a22 !important;
-  color: #f4f4f6 !important;
+  background: #171b23 !important;
+  color: #f4f5f8 !important;
   border-color: var(--sc-line) !important;
 }
 
@@ -295,50 +349,50 @@
 
 /* Turn-by-turn floating HUD banner */
 .sygnal-cockpit .sygnal-nav-hud {
-  background: rgba(10, 10, 14, 0.94) !important;
+  background: linear-gradient(145deg, rgba(36, 10, 12, 0.94) 0%, rgba(10, 12, 16, 0.94) 70%) !important;
   backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
   border-top: 2px solid var(--sc-red) !important;
-  border-radius: 10px !important;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58) !important;
 }
 
 /* Bottom floating simulation dock */
 .sygnal-cockpit .sygnal-sim-dock {
-  background: rgba(10, 10, 14, 0.95) !important;
+  background: rgba(10, 12, 16, 0.94) !important;
   backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  border-radius: 9px !important;
-  padding: 0.42rem 0.6rem !important;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6) !important;
+  border: 1px solid rgba(239, 18, 0, 0.28) !important;
+  border-radius: 9999px !important;
+  padding: 0.42rem 0.65rem !important;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.62) !important;
 }
 
 .sygnal-cockpit .sygnal-sim-dock button[class*="bg-white"] {
-  background: #202028 !important;
+  background: #1c2029 !important;
   border-color: rgba(255, 255, 255, 0.18) !important;
-  border-radius: 6px !important;
+  border-radius: 9999px !important;
   color: #ffffff !important;
 }
 
 .sygnal-cockpit .sygnal-sim-dock button[class*="bg-white"]:hover {
-  border-color: rgba(255, 255, 255, 0.4) !important;
-  background: #2d2d38 !important;
+  border-color: var(--sc-gold) !important;
+  color: var(--sc-gold) !important;
 }
 
 /* Right-side floating map controls */
 .sygnal-cockpit .sygnal-map-controls button,
 .sygnal-cockpit .sygnal-map-controls > div {
-  background: rgba(12, 12, 16, 0.94) !important;
+  background: rgba(11, 13, 18, 0.94) !important;
   backdrop-filter: blur(10px);
   border-color: rgba(255, 255, 255, 0.18) !important;
   color: #ffffff !important;
-  border-radius: 6px !important;
+  border-radius: 9999px !important;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45) !important;
 }
 
 .sygnal-cockpit .sygnal-map-controls button:hover {
-  border-color: var(--sc-red) !important;
-  color: #ffffff !important;
+  border-color: var(--sc-gold) !important;
+  color: var(--sc-gold) !important;
 }
 
 .sygnal-cockpit .sygnal-map-controls button[class*="bg-[#15120f]"],
@@ -350,36 +404,36 @@
 
 /* Legend card */
 .sygnal-cockpit .sygnal-legend-card {
-  background: rgba(12, 12, 16, 0.95) !important;
+  background: rgba(11, 13, 18, 0.95) !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  border-radius: 8px !important;
-  color: #f4f4f6 !important;
+  border-radius: 12px !important;
+  color: #f4f5f8 !important;
 }
 
 /* Map dark chrome */
 .sygnal-cockpit .leaflet-container {
-  background: #0a0a0c !important;
+  background: #080a0d !important;
 }
 
 .sygnal-cockpit .leaflet-control-attribution {
-  background: rgba(10, 10, 12, 0.88) !important;
-  color: #a1a1aa !important;
+  background: rgba(9, 11, 15, 0.88) !important;
+  color: #a8b0be !important;
   font-size: 9px !important;
 }
 
 .sygnal-cockpit .leaflet-control-attribution a {
-  color: #d4d4d8 !important;
+  color: #d4d8df !important;
 }
 
 .sygnal-cockpit .leaflet-control-scale-line {
-  background: rgba(12, 12, 16, 0.9) !important;
-  border-color: rgba(255, 255, 255, 0.55) !important;
-  color: #f4f4f6 !important;
+  background: rgba(11, 13, 18, 0.92) !important;
+  border-color: rgba(242, 196, 131, 0.65) !important;
+  color: #f8f9fb !important;
 }
 
 .sygnal-cockpit .leaflet-popup-content-wrapper,
 .sygnal-cockpit .leaflet-popup-tip {
-  background: #15151b !important;
-  color: #f8f8fa !important;
+  background: #12151c !important;
+  color: #f8f9fb !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
 }

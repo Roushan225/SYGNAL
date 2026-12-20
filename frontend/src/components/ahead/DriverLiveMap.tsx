@@ -829,11 +829,11 @@ export default function DriverLiveMap({
         ? ""
         : `<span style="position:absolute;inset:-6px;border-radius:9999px;border:2px solid ${bg};opacity:0.55;animation:sygnal-pulse 1.8s ease-out infinite;"></span>`;
       const pinHtml = rejected
-        ? `<div style="display:inline-flex;align-items:center;gap:5px;transform:translate(calc(-100% + 12px),-12px);white-space:nowrap;">
-            <span style="padding:2px 7px;border-radius:4px;background:rgba(14,14,18,0.9);border:1px dashed rgba(255,255,255,0.28);color:#a1a1aa;font-size:9px;font-weight:700;letter-spacing:0.05em;box-shadow:0 2px 6px rgba(0,0,0,0.45);">${escapeHtml(
+        ? `<div style="display:inline-flex;align-items:center;gap:5px;transform:translate(calc(-100% - 10px),14px);white-space:nowrap;">
+            <span style="padding:2px 7px;border-radius:999px;background:rgba(12,15,20,0.92);border:1px dashed rgba(124,183,255,0.55);color:#c7e0ff;font-size:9px;font-weight:700;letter-spacing:0.05em;box-shadow:0 2px 6px rgba(0,0,0,0.48);">${escapeHtml(
               badgeText
             )}</span>
-            <div style="width:22px;height:22px;border-radius:9999px;background:#27272a;border:1.5px solid #a1a1aa;color:#e4e4e7;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${hazardGlyph(
+            <div style="width:20px;height:20px;border-radius:9999px;background:#1e293b;border:1.5px solid #7cb7ff;color:#e0f2fe;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${hazardGlyph(
               h.hazardCategory
             )}</div>
           </div>`

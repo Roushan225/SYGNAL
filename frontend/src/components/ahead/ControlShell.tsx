@@ -9,7 +9,6 @@ const MAIN = [
   { label: "Incidents", href: "/dashboard/incidents" },
   { label: "Cameras", href: "/dashboard/corridor" },
   { label: "Weather", href: "/dashboard/weather" },
-  { label: "Driver map", href: "/driver" },
 ];
 const MORE = [
   { label: "Accident watch", href: "/dashboard/accident" },

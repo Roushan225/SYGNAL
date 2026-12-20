@@ -23,6 +23,8 @@ AHEAD_DETECTOR_SECRET_ACCESS_KEY=...
 ```
 That key should only be able to run `lambda:InvokeFunction` on `sygnal-detector` and `polly:SynthesizeSpeech`.
 
+Using your own AWS account instead? Follow `AWS_SETUP_OWN_ACCOUNT.md` for these four lines.
+
 ## 3. Start it
 ```bash
 npm run dev -- -p 4300

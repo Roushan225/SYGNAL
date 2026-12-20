@@ -80,3 +80,6 @@
 .aw-logo { display: block; height: clamp(3.4rem, 5vw, 5.2rem); width: auto; margin-bottom: 1.4rem; }
 @media (max-width: 900px) { .aw-side { justify-self: start; } }
 .aw.in .aw-n4 .aw-link { transform: none; }
+
+/* a service that is designed but not running yet */
+.aw-planned { display: block; width: fit-content; margin: 2px auto; padding: 1px 9px; border: 1px dashed #8a817a; border-radius: 999px; font-size: 12px; color: #6b645c; }

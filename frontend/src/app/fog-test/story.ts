@@ -8,36 +8,53 @@ export type Frame = {
   /** progress through the tower shot, or -1 when in a driver's seat */
   shot: number;
   alert: boolean;
+  /** how far the closing title has come up, 0 to 1 */
+  title: number;
   caption: string;
 };
 
-export const IMPACT = 5.3;
-export const TOWER = 7;
-const TOWER_END = 21;
-/** story time added before the second car, for the tower shot */
-const LATER = 13;
-export const ALERT = 10.4 + LATER;
-export const CUT = 17.5 + LATER;
-export const END = 29 + LATER;
+/** both cars cruise at this speed; the detector only counts cars that were doing 60 km/h or more */
+export const CRUISE = 72;
+const V = CRUISE / 3.6;
+export const BRAKE = 5.2;
+/** metres left when the first driver brakes, and how hard the wet road lets them (m/s²) */
+const BRAKE_GAP = 24;
+const GRIP = 6;
+/** metres from the driver's eye to the truck when the bonnet touches it */
+const TOUCH = 2.15;
+export const IMPACT = BRAKE + (V - Math.sqrt(V * V - 2 * GRIP * (BRAKE_GAP - TOUCH))) / GRIP;
+/** black and silent from just after the impact until here */
+export const TOWER = IMPACT + 3;
+const TOWER_END = TOWER + 22;
+/** the camera has flown into the car behind; now we sit in it. Same road, same fog, same speed */
+const SECOND = TOWER_END + 0.6;
+export const ALERT = SECOND + 2;
+/** the phone rings this long, then the voice speaks */
+export const RING = 1.6;
+export const CUT = ALERT + 7;
+/** stopped in time, then the closing title */
+const TITLE = CUT + 9.6;
+export const END = TITLE + 6;
 
 const clamp = (v: number) => Math.min(Math.max(v, 0), 1);
-const base = { wreck: false, crack: 0, black: 0, shot: -1, alert: false, caption: "" };
+const base = { wreck: false, crack: 0, black: 0, shot: -1, alert: false, title: 0, caption: "" };
 
 export function frameAt(t: number): Frame {
   // car one: sees the tail lights, brakes too late
-  if (t < 3.6) return { ...base, speed: 58, distance: 80 - 16 * t };
+  if (t < BRAKE) return { ...base, speed: CRUISE, distance: BRAKE_GAP + V * (BRAKE - t) };
   if (t < IMPACT) {
-    const u = t - 3.6;
-    return { ...base, speed: (16 - 4.7 * u) * 3.6, distance: 22.4 - 16 * u + 2.35 * u * u };
+    const u = t - BRAKE;
+    return { ...base, speed: (V - GRIP * u) * 3.6, distance: BRAKE_GAP - V * u + (GRIP / 2) * u * u };
   }
   if (t < TOWER) {
     const u = t - IMPACT;
     return {
       ...base,
       speed: 0,
-      distance: 2.15 - 0.25 * clamp(u * 12),
+      distance: TOUCH - 0.25 * clamp(u * 12),
       crack: 1,
-      black: clamp((u - 0.9) / 0.5),
+      black: clamp((u - 0.4) / 0.08),
+      caption: u > 1.5 ? "Nobody warned this driver." : "",
     };
   }
   // the camera leaves the car: crash detected, warning sent out by a tower
@@ -49,30 +66,30 @@ export function frameAt(t: number): Frame {
       speed: 0,
       distance: 40,
       shot: u,
-      black: Math.max(1 - clamp(u / 0.08), clamp((u - 0.93) / 0.07)),
+      black: Math.max(1 - clamp(u / 0.08), clamp((u - 0.975) / 0.02)),
       caption: [
-        { until: 0.18, line: "The tower only collects each phone's coordinates." },
-        { until: 0.34, line: "Slowing or stopped: the coordinates barely move, or not at all." },
-        { until: 0.5, line: "The coordinates go to SYGNAL, on AWS." },
-        { until: 0.66, line: "AWS Lambda detects the accident." },
-        { until: 0.82, line: "The warning goes back through the tower." },
-        { until: 2, line: "Only the phones behind are warned." },
+        { until: 0.15, line: "The tower only collects each phone's coordinates." },
+        { until: 0.29, line: "Slowing or stopped: the coordinates barely move, or not at all." },
+        { until: 0.41, line: "The coordinates go to SYGNAL." },
+        { until: 0.55, line: "SYGNAL detects the accident." },
+        { until: 0.7, line: "The warning goes back through the tower." },
+        { until: 2, line: "Only the cars behind are warned." },
       ].find((step) => u < step.until)!.line,
     };
   }
-  if (t < 9 + LATER) return { ...base, speed: 0, distance: 1.9, black: 1, caption: "Behind, another car is coming." };
+  if (t < SECOND) return { ...base, speed: 0, distance: 1.9, black: 1, caption: "" };
   // car two: warned while the accident is still far out of sight
   if (t < CUT) {
-    const u = t - 9 - LATER;
+    const u = t - SECOND;
     const slowing = clamp((t - ALERT - 1) / 5);
     return {
       ...base,
       wreck: true,
-      speed: 58 - 26 * slowing,
-      distance: 322 - 13 * u,
-      black: 1 - clamp(u / 0.7),
+      speed: CRUISE - (CRUISE - 32) * slowing,
+      distance: 302 + V * (ALERT - t),
+      black: 1 - clamp(u / 0.5),
       alert: t >= ALERT,
-      caption: t < ALERT ? "It cannot see anything yet." : "",
+      caption: t < ALERT ? "Now you are in the car behind." : "",
     };
   }
   const u = Math.min((t - CUT) / 7, 1);
@@ -84,7 +101,8 @@ export function frameAt(t: number): Frame {
     distance: 14 + 31 * (1 - u) * (1 - u),
     black: dip,
     alert: t < CUT + 4.5,
-    caption: t > 27 + LATER ? "SYGNAL warns the cars behind." : t > 24.7 + LATER ? "Stopped in time." : "",
+    title: clamp((t - TITLE) / 1.2),
+    caption: t > CUT + 7.2 && t < TITLE ? "Stopped in time." : "",
   };
 }
 

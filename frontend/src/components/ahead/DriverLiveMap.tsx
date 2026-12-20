@@ -44,6 +44,7 @@ const TILE_CONFIG: Record<
   dark: {
     label: "Dark",
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    filter: "brightness(0.55) contrast(1.25)",
     labelUrl:
       "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
     attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
@@ -267,7 +268,7 @@ export default function DriverLiveMap({
 
   const [mapReady, setMapReady] = useState(false);
   const [mapZoom, setMapZoom] = useState(11);
-  const [tileStyle, setTileStyle] = useState<TileStyle>("osm");
+  const [tileStyle, setTileStyle] = useState<TileStyle>("dark");
   const [showCorridorOverlay, setShowCorridorOverlay] = useState(true);
   const [showOpposite, setShowOpposite] = useState(true);
   const [showLegend, setShowLegend] = useState(false);

@@ -1,0 +1,68 @@
+/* Words in the scene take its own light: headlight cream, tail-light red, office blue. No cards. */
+.fg { --cream: #f3e3c8; --red: #ff5b45; --blue: #8fd0ff; --dim: #a99f90; color: var(--cream); font-family: var(--font-sans), system-ui, sans-serif; }
+.fg p { margin: 0; }
+.fg-mono { font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+/* captions come out of the fog and settle */
+.fg-caption {
+  position: absolute; left: 0; right: 0; padding: 0 16px; text-align: center; pointer-events: none;
+  font-size: clamp(20px, 2.5vw, 38px); font-weight: 500; letter-spacing: -0.01em;
+  text-shadow: 0 0 26px rgba(255, 205, 140, 0.4), 0 1px 10px rgba(0, 0, 0, 0.75);
+  animation: fg-emerge 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes fg-emerge { from { opacity: 0; filter: blur(14px); } to { opacity: 0.94; filter: blur(0); } }
+
+/* the closing title */
+.fg-title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 7vh; box-sizing: border-box; text-align: center; background: radial-gradient(ellipse at 50% 46%, rgba(5, 7, 11, 0.8), rgba(5, 7, 11, 0.97) 72%); }
+.fg-brand { display: flex; align-items: center; gap: 0.18em; font-size: clamp(64px, 11.5vw, 190px); font-weight: 700; line-height: 1; letter-spacing: -0.055em; animation: fg-emerge 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.fg-brand i { width: 0.2em; height: 0.2em; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0.5em 0.1em rgba(255, 59, 48, 0.75); animation: fg-beacon 1.5s ease-in-out infinite; }
+.fg-line { margin-top: 0.5em !important; font-size: clamp(22px, 2.9vw, 46px); font-weight: 500; letter-spacing: -0.015em; animation: fg-emerge 1.2s 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.fg-built { list-style: none; margin: 5.5vh 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 34px; font-size: 17px; color: #cfc4b2; animation: fg-emerge 1.2s 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.fg-built li { display: flex; align-items: center; gap: 12px; }
+.fg-built img { border-radius: 7px; }
+@keyframes fg-beacon { 50% { opacity: 0.35; box-shadow: 0 0 0.2em 0 rgba(255, 59, 48, 0.3); } }
+
+/* labels hanging off things in the tower shot */
+.fg-tag { position: absolute; white-space: nowrap; font-size: 13px; line-height: 1.35; text-shadow: 0 0 6px #05070b, 0 0 14px #05070b; transition: color 0.5s, opacity 0.6s; }
+.fg-tag.fg-stopped { color: var(--red); }
+.fg-tag .fg-mono { font-size: 11px; opacity: 0.75; }
+.fg-note { position: absolute; right: 18px; top: 14px; font-size: 12px; color: var(--dim); }
+
+/* the services: their own section down the right side, darkening into the night, not a card */
+.fg-services {
+  position: absolute; right: 0; top: 0; bottom: 0; width: 370px; padding: 0 34px 0 80px; box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: center; gap: 34px; pointer-events: none;
+  background: linear-gradient(to left, rgba(5, 7, 11, 0.96) 45%, rgba(5, 7, 11, 0));
+  opacity: 0; transform: translateX(40px); transition: opacity 0.7s, transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.fg-services.fg-open { opacity: 1; transform: none; }
+.fg-aws { width: 62px; height: auto; align-self: flex-start; }
+.fg-services ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
+.fg-services li { display: flex; align-items: center; gap: 16px; opacity: 0.28; filter: grayscale(1); transition: opacity 0.6s, filter 0.6s; }
+.fg-services li.fg-on { opacity: 1; filter: none; }
+.fg-services li img { border-radius: 8px; flex: none; }
+.fg-service { font-size: 17px; font-weight: 600; white-space: nowrap; }
+.fg-job { font-size: 14px; line-height: 1.35; color: var(--dim); }
+@media (max-width: 900px) {
+  .fg-services { left: 0; bottom: auto; width: auto; padding: 48px 20px 60px; gap: 18px; background: linear-gradient(to bottom, rgba(5, 7, 11, 0.96) 60%, rgba(5, 7, 11, 0)); transform: translateY(-30px); }
+  .fg-services ul { gap: 14px; }
+  .fg-services li img { width: 40px; height: 40px; }
+}
+
+/* the phone's glass: the shader draws the phone, this is what it displays. 1em follows the scene's height */
+.fg-phone { position: absolute; left: 0; top: 0; overflow: hidden; display: flex; flex-direction: column; padding: 1.5em 1.2em 1.3em; box-sizing: border-box; pointer-events: none; mix-blend-mode: screen; }
+.fg-phone .fg-p-clock { font-size: 2.6em; font-weight: 400; text-align: center; margin: auto; color: #6f7f92; letter-spacing: -0.02em; }
+.fg-phone .fg-p-alert { display: flex; flex-direction: column; height: 100%; animation: fg-wake 0.45s ease-out both; }
+.fg-phone .fg-p-who { font-size: 0.95em; color: #ffb3a6; }
+.fg-phone .fg-p-far { font-size: 4.1em; line-height: 1; font-weight: 600; letter-spacing: -0.05em; margin-top: 0.22em; color: #fff3e6; white-space: nowrap; }
+.fg-phone .fg-p-what { font-size: 1.42em; line-height: 1.2; font-weight: 600; margin-top: 0.4em; color: #fff3e6; }
+.fg-phone .fg-p-hi { font-size: 1.22em; line-height: 1.4; margin-top: auto; color: #ffd9c9; }
+@keyframes fg-wake { from { opacity: 0; } 40% { opacity: 1; } 60% { opacity: 0.55; } to { opacity: 1; } }
+
+.fg-live { position: absolute; left: 0; right: 0; top: calc(30% + 44px); text-align: center; font-size: 14px; color: var(--dim); }
+.fg-live a { color: var(--cream); }
+
+.fg-button { position: absolute; border: 1px solid rgba(243, 227, 200, 0.4); border-radius: 999px; background: rgba(5, 7, 11, 0.28); color: var(--cream); font: inherit; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+.fg-button:hover { background: rgba(243, 227, 200, 0.14); border-color: var(--cream); }
+.fg-button:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .fg-caption, .fg-phone .fg-p-alert, .fg-title * { animation: none; } }

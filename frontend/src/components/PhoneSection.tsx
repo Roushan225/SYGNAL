@@ -40,7 +40,7 @@ export default function PhoneSection() {
       if (!route || !car) return;
       const pt = route.getPointAtLength(len * p);
       car.setAttribute("transform", `translate(${pt.x} ${pt.y})`);
-      if (dist) dist.textContent = `${Math.max(60, Math.round((500 - 440 * (p / 0.84)) / 10) * 10)} m`;
+      if (dist) dist.textContent = `${Math.max(60, Math.round((300 - 240 * (p / 0.84)) / 10) * 10)} m`;
     };
     place(reduce ? 0.3 : 0.02);
     let timer = 0;
@@ -96,7 +96,7 @@ export default function PhoneSection() {
                 <p className="ph-time">6:42</p>
                 <div className="ph-note">
                   <span className="ph-ico"><i /></span>
-                  <div><p className="ph-nt"><b>SYGNAL</b><i>now</i></p><p className="ph-nh">Accident in fog ahead</p><p className="ph-nb">500 m ahead. Please reduce your speed.</p></div>
+                  <div><p className="ph-nt"><b>SYGNAL</b><i>now</i></p><p className="ph-nh">Accident in fog ahead</p><p className="ph-nb">300 m ahead. Please reduce your speed.</p></div>
                 </div>
               </div>
               <div className="ph-view ph-view-b">
@@ -124,7 +124,7 @@ export default function PhoneSection() {
             <div className="ph-top"><span>6:42</span><span>5G ▮▮▮</span></div>
             <div className="ph-alert">
               <span className="ph-ico"><i /></span>
-              <div><p className="ph-ah">Accident ahead in fog</p><p className="ph-ab"><b id="ph-dist">500 m</b> ahead. Please reduce your speed.</p></div>
+              <div><p className="ph-ah">Accident ahead in fog</p><p className="ph-ab"><b id="ph-dist">300 m</b> ahead. Please reduce your speed.</p></div>
             </div>
             <div className="ph-limit" aria-hidden>60</div>
             <div className="ph-sheet">

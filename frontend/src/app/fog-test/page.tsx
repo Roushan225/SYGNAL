@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import "./fog.css";
+import type { AccidentAlert, Delivery } from "@/lib/ahead/accident";
+import { DEFAULT_ROAD, parseRoad } from "@/lib/ahead/road";
 import { createSound, type Sound } from "./sound";
-import { END, frameAt, IMPACT, TOWER, travelAt } from "./story";
+import { ALERT, BRAKE, CRUISE, END, frameAt, IMPACT, RING, TOWER, travelAt } from "./story";
 
 // Look test: a night highway with ray-marched fog. Headlights, tail lights and street lamps
 // all scatter inside the fog. Nothing here is video or a picture.
@@ -17,7 +20,7 @@ const FRAG = `#version 300 es
 precision highp float;
 precision highp sampler3D;
 uniform vec2 uRes;
-uniform float uTime, uTravel, uDist, uVis, uSpeed, uWreck, uCrack, uAlert, uJolt, uShot;
+uniform float uTime, uTravel, uDist, uVis, uSpeed, uWreck, uCrack, uAlert, uJolt, uShot, uPhone;
 uniform sampler3D uNoise;
 out vec4 outColor;
 
@@ -44,6 +47,7 @@ vec2 truck(vec3 p) {
 
 float hash(float n) { return fract(sin(n) * 4375.5453); }
 
+vec3 behind();
 vec3 officeBase() { return vec3(-30.0, 0.0, uDist + 46.0); }
 
 // one row of trees and bushes, drawn on an upright sheet beside the road (cheap: no marching)
@@ -72,7 +76,6 @@ float trees(vec3 ro, vec3 rd, float tMax) {
     float t = (side * rowX - ro.x) / (abs(rd.x) < 1e-4 ? 1e-4 : rd.x);
     if (t <= 0.0 || t >= tMax || t > 150.0) continue;
     vec3 p = ro + rd * t;
-    if (uShot >= 0.0 && side < 0.0 && abs(p.z - officeBase().z - 3.0) < 22.0) continue;
     if (treeRow(p.y, p.z + uTravel, 7.0 + float(r) * 0.4, side * 2.0 + float(r) * 3.1)) return t;
   }
   return -1.0;
@@ -126,6 +129,25 @@ vec2 office(vec3 p) {
 
 vec3 towerBase() { return vec3(30.0, 0.0, uDist + 34.0); }
 
+// the car behind, still driving towards the crash at 72 km/h
+vec3 behind() { return vec3(LANE, 1.2, uDist - 400.0 + max(uShot - 0.68, 0.0) * 440.0); }
+
+// the warning's way: our mast, the road tower, the car behind. Measured in metres flown.
+const float LEG1 = 49.0;
+const float LEG2 = 326.0;
+vec3 route(float m) {
+  vec3 to = towerBase() + vec3(0.0, 28.6, 0.0);
+  if (m < LEG1) {
+    float f = m / LEG1;
+    return mix(officeBase() + vec3(12.0, 22.6, -5.0), to, f) + vec3(0.0, 4.0 * sin(f * 3.14159), 0.0);
+  }
+  return mix(to, behind(), (m - LEG1) / LEG2);
+}
+float flown() {
+  float x = clamp((uShot - 0.7) / 0.26, 0.0, 1.0);
+  return LEG1 * smoothstep(0.55, 0.68, uShot) + LEG2 * x * x * x * (x * (x * 6.0 - 15.0) + 10.0);
+}
+
 // steel lattice mast with antenna panels
 vec2 tower(vec3 p) {
   vec3 q = p - towerBase();
@@ -147,6 +169,19 @@ vec2 tower(vec3 p) {
   return vec2(d * 0.75, 6.0);
 }
 
+float lampZ(float z) { return floor((z + uTravel) / 36.0 + 0.5) * 36.0 - uTravel; }
+
+float capsule(vec3 p, vec3 a, vec3 b, float r) {
+  vec3 pa = p - a, ba = b - a;
+  return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - r;
+}
+
+// the street lamps stand on these
+float lampPost(vec3 p) {
+  vec3 q = vec3(p.x, p.y, p.z - lampZ(p.z));
+  return min(capsule(q, vec3(7.7, 0.0, 0.0), vec3(7.7, 7.3, 0.0), 0.09), capsule(q, vec3(7.7, 7.3, 0.0), vec3(6.5, 7.7, 0.0), 0.07));
+}
+
 vec2 map(vec3 p) {
   vec2 a = truck(p), b;
   if (uWreck > 0.5) {
@@ -162,6 +197,12 @@ vec2 map(vec3 p) {
     if (b.x < a.x) a = b;
     b = office(p);
     if (b.x < a.x) a = b;
+    b = vec2(lampPost(p), 2.0);
+    if (b.x < a.x) a = b;
+    if (uShot > 0.66) {
+      b = parked(p, vec2(LANE, behind().z - uDist));
+      if (b.x < a.x) a = b;
+    }
   }
   return a;
 }
@@ -183,16 +224,14 @@ float density(vec3 p) {
 
 // low-beam cone from one headlamp
 vec3 headlight(vec3 p, float side) {
-  vec3 o = vec3(LANE + side * 0.72, 0.72, 1.9);
+  vec3 o = vec3(LANE + side * 0.72, 0.72, uShot < 0.0 ? 1.9 : behind().z + 1.9);
   vec3 v = p - o;
   float d = length(v);
   float cone = smoothstep(0.82, 0.995, dot(v / d, normalize(vec3(0.0, -0.035, 1.0))));
-  return step(uShot, -0.5) * vec3(1.0, 0.88, 0.66) * cone * smoothstep(1.0, 9.0, d) * 135.0 / (14.0 + d * d);
+  return (uShot < 0.0 ? 1.0 : smoothstep(0.66, 0.7, uShot)) * vec3(1.0, 0.88, 0.66) * cone * smoothstep(1.0, 9.0, d) * 135.0 / (14.0 + d * d);
 }
 
 vec3 tailPos(float side) { return vec3(LANE + side * 0.93, 1.0, uDist - 0.05); }
-
-float lampZ(float z) { return floor((z + uTravel) / 36.0 + 0.5) * 36.0 - uTravel; }
 
 vec3 lampLight(vec3 p) {
   vec3 v = vec3(6.5, 7.5, lampZ(p.z)) - p;
@@ -232,6 +271,9 @@ vec3 lamps(vec3 ro, vec3 rd, float tMax) {
       c += glow(ro, rd, tMax, vec3(-4.6 + s2 * 0.72, 0.84, uDist - 9.0), vec3(1.0, 0.45, 0.03) * flash, 0.45);
     }
   }
+  if (uShot > 0.66)
+    for (float s2 = -1.0; s2 < 2.0; s2 += 2.0)
+      c += glow(ro, rd, tMax, behind() + vec3(s2 * 0.66, -0.46, 2.05), vec3(1.0, 0.86, 0.62) * 1.6, 0.2);
   return c;
 }
 
@@ -245,6 +287,7 @@ vec3 signals(vec3 ro, vec3 rd) {
               : car == 2 ? vec3(1.9, 1.6, uDist - 10.0) : vec3(-4.6, 1.6, uDist - 7.0);
     for (int i = 0; i < 5; i++) {
       float f = fract(uTime * 0.42 + float(i) / 5.0 + float(car) * 0.047);
+      if (uShot > 0.66) continue;
       if (f > up) continue;
       vec3 v = mix(from, to, f) - ro;
       float along = dot(v, rd);
@@ -253,21 +296,28 @@ vec3 signals(vec3 ro, vec3 rd) {
     }
   }
   vec3 desk = officeBase() + vec3(12.0, 22.0, -5.0);
-  c += glow(ro, rd, 1e4, desk + vec3(0.0, 0.6, 0.0), vec3(1.0, 0.05, 0.02) * step(0.0, sin(uTime * 3.0)), 0.12);
-  float there = smoothstep(0.34, 0.37, uShot);
-  float back = smoothstep(0.66, 0.69, uShot);
+  c += glow(ro, rd, 1e4, desk + vec3(0.0, 0.6, 0.0), vec3(1.0, 0.05, 0.02) * step(0.0, sin(uTime * 3.0)) * (1.0 - smoothstep(0.54, 0.58, uShot)), 0.12);
+  float there = smoothstep(0.29, 0.32, uShot) * (1.0 - smoothstep(0.56, 0.62, uShot));
   for (int i = 0; i < 9; i++) {
     float f = fract(uTime * 0.45 + float(i) / 9.0);
-    for (int leg = 0; leg < 2; leg++) {
-      float on = leg == 0 ? there : back;
-      vec3 point = leg == 0 ? mix(to, desk, f) : mix(desk, to, f);
-      point.y += sin(f * 3.14159) * (leg == 0 ? 4.0 : -4.0);
-      vec3 v = point - ro;
-      float along = dot(v, rd);
-      float miss = length(v - rd * along);
-      vec3 tint = leg == 0 ? vec3(0.35, 0.75, 1.0) : vec3(1.0, 0.65, 0.15);
-      c += tint * on * step(0.0, along) * (exp(-miss * miss * 9.0) * 1.3 + exp(-miss * 2.5) * 0.08);
-    }
+    vec3 point = mix(to, desk, f);
+    point.y += sin(f * 3.14159) * 4.0;
+    vec3 v = point - ro;
+    float along = dot(v, rd);
+    float miss = length(v - rd * along);
+    c += vec3(0.35, 0.75, 1.0) * there * step(0.0, along) * (exp(-miss * miss * 9.0) * 1.3 + exp(-miss * 2.5) * 0.08);
+  }
+
+  // the warning itself: one bright dot with a tail, and the camera follows it
+  float lit = smoothstep(0.53, 0.56, uShot);
+  float m = flown();
+  for (int i = 0; i < 9; i++) {
+    float k = float(i) / 9.0;
+    vec3 v = route(max(m - float(i) * 0.8, 0.0)) - ro;
+    float along = dot(v, rd);
+    float miss = length(v - rd * along);
+    float size = mix(7.0, 60.0, k);
+    c += vec3(1.0, 0.62, 0.16) * lit * step(0.0, along) * (1.0 - k) * (exp(-miss * miss * size) * 1.5 + (i == 0 ? exp(-miss * 2.2) * 0.35 : 0.0));
   }
 
   // rings closing in on our tower: it is receiving
@@ -283,7 +333,7 @@ vec3 signals(vec3 ro, vec3 rd) {
   }
 
   // thin flat rings spreading out level from the antennas
-  float out_ = smoothstep(0.76, 0.84, uShot);
+  float out_ = smoothstep(0.67, 0.7, uShot) * (1.0 - smoothstep(0.78, 0.84, uShot));
   float t = (26.5 - ro.y) / (abs(rd.y) < 1e-4 ? 1e-4 : rd.y);
   float r = length((ro + rd * clamp(t, 0.0, 400.0)).xz - towerBase().xz);
   float px = min(fwidth(r), 2.5);
@@ -300,16 +350,19 @@ vec3 signals(vec3 ro, vec3 rd) {
 
 vec3 sky(vec3 rd) { return vec3(0.010, 0.015, 0.025) + 0.012 * max(rd.y, 0.0); }
 
+const vec3 MOON = vec3(-0.506, 0.557, -0.658);
+float moonlit = 1.0; // 0 in the shadow of a tree
+
 vec3 litByAll(vec3 p, vec3 n, vec3 albedo) {
   vec3 c = albedo * vec3(0.02, 0.028, 0.042);
   for (float s = -1.0; s < 2.0; s += 2.0) {
-    vec3 l = normalize(vec3(LANE + s * 0.72, 0.72, 1.9) - p);
+    vec3 l = normalize(vec3(LANE + s * 0.72, 0.72, uShot < 0.0 ? 1.9 : behind().z + 1.9) - p);
     c += albedo * headlight(p, s) * max(dot(n, l), 0.0);
     vec3 tv = tailPos(s) - p;
     c += albedo * vec3(1.0, 0.04, 0.02) * max(dot(n, normalize(tv)), 0.0) * 1.6 / (0.4 + dot(tv, tv));
   }
   c += albedo * lampLight(p) * max(n.y, 0.25);
-  if (uShot >= 0.0) c += albedo * (vec3(0.14, 0.19, 0.3) * (0.15 + max(dot(n, normalize(vec3(-0.5, 0.55, -0.65))), 0.0)));
+  if (uShot >= 0.0) c += albedo * (vec3(0.14, 0.19, 0.3) * (0.15 + moonlit * max(dot(n, MOON), 0.0)));
   return c;
 }
 
@@ -327,6 +380,200 @@ vec3 shadeRoad(vec3 p, vec3 rd) {
   vec3 r = reflect(rd, normalize(vec3((grain - 0.5) * 0.06, 1.0, (patchy - 0.5) * 0.05)));
   float fres = 0.04 + 0.96 * pow(1.0 - max(-rd.y, 0.0), 5.0);
   c += (lamps(p, r, 1e4) + sky(r)) * fres * wet * 0.9;
+  return c;
+}
+
+// ---- The tower shot looks down on the land, so there the trees are solid and the ground has relief.
+
+// one tree per square of land, always inside its square, so a ray can walk from square to square
+const float PLOT = 6.5;
+const float VERGE = 8.8;
+struct Tree { vec3 at; float r; float seed; };
+
+// id.x counts outwards from the verge; side is -1 or 1. A radius of 0 means no tree here
+Tree treeIn(vec2 id, float side) {
+  float a = hash(dot(id, vec2(17.3, 5.71)) + side * 3.7);
+  float b = hash(dot(id, vec2(7.9, 23.17)) + side * 9.1);
+  float c = hash(dot(id, vec2(29.3, 11.9)) + side * 1.3);
+  float r = 1.75 + 0.95 * a;
+  vec2 loose = (vec2(b, c) - 0.5) * (PLOT - 2.0 * r - 0.8);
+  vec2 xz = (id + 0.5) * PLOT + loose;
+  Tree tree = Tree(vec3(side * (xz.x + VERGE), 3.6 + 1.9 * c + r * 0.5, xz.y - uTravel), r, a);
+  bool none = fract(a * 7.0 + c) < 0.2 || id.x < 0.0 || id.x > 3.0;
+  if (side < 0.0 && abs(tree.at.z - officeBase().z + 4.0) < 34.0) none = true; // keeps the sign in view
+  if (length(tree.at.xz - towerBase().xz) < 8.0) none = true;
+  if (none) tree.r = 0.0;
+  return tree;
+}
+
+float blend(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return min(a, b) - h * h * k * 0.25;
+}
+
+// a lumpy crown, a trunk, and a bush at its foot
+float treeSdf(vec3 p, Tree tree) {
+  vec3 q = p - tree.at;
+  float r = tree.r;
+  float d = length(q * vec3(1.0, 0.65 + 0.4 * fract(tree.seed * 9.0), 1.0)) - r * 0.56;
+  for (int i = 0; i < 3; i++) {
+    float a = tree.seed * 40.0 + float(i) * 2.2;
+    d = blend(d, length(q - r * vec3(cos(a) * 0.56, 0.5 * float(i) - 0.55, sin(a) * 0.56)) - r * (0.48 - 0.07 * float(i)), 0.35);
+  }
+  float b = tree.seed * 70.0;
+  d = min(d, length((p - vec3(tree.at.x + cos(b) * 1.4, 0.15, tree.at.z + sin(b) * 1.4)) * vec3(1.0, 1.3, 1.0)) - 0.5 - 0.4 * tree.seed);
+  if (d < 0.9) {
+    vec3 w = p + vec3(0.0, 0.0, uTravel);
+    d -= (texture(uNoise, w * 0.17).r - 0.45) * 1.5 + (texture(uNoise, w.zxy * 0.61).r - 0.45) * 0.95;
+  }
+  return min(d, max(length(q.xz) - 0.15 - 0.02 * max(2.0 - p.y, 0.0), p.y - tree.at.y));
+}
+
+Tree hitTree;
+
+// nearest solid tree along the ray, closer than tMax
+float forest(vec3 ro, vec3 rd, float tMax) {
+  vec3 inv = 1.0 / (abs(rd) + 1e-5) * vec3(rd.x < 0.0 ? -1.0 : 1.0, rd.y < 0.0 ? -1.0 : 1.0, rd.z < 0.0 ? -1.0 : 1.0);
+  float ya = -ro.y * inv.y, yb = (9.4 - ro.y) * inv.y;
+  float low = max(min(ya, yb), 0.0), high = min(max(ya, yb), min(tMax, 170.0));
+  for (int k = 0; k < 2; k++) {
+    // a ray reaches the side it starts nearer to first
+    float side = (k == 0) == (rd.x > 0.0) ? -1.0 : 1.0;
+    float xa = (side * VERGE - ro.x) * inv.x, xb = (side * (VERGE + PLOT * 4.0) - ro.x) * inv.x;
+    float t = max(low, min(xa, xb)), end = min(high, max(xa, xb));
+    if (t >= end) continue;
+    vec2 o = vec2(side * ro.x - VERGE, ro.z + uTravel) / PLOT;
+    vec2 d = vec2(side * rd.x, rd.z) / PLOT;
+    vec2 way = vec2(d.x < 0.0 ? -1.0 : 1.0, d.y < 0.0 ? -1.0 : 1.0);
+    vec2 each = 1.0 / max(abs(d), 1e-5);
+    vec2 id = floor(o + d * (t + 0.001));
+    vec2 next = (id + max(way, 0.0) - o) * way * each;
+    for (int i = 0; i < 44; i++) {
+      float leave = min(min(next.x, next.y), end);
+      Tree tree = treeIn(id, side);
+      if (tree.r > 0.0) {
+        // only look closely if the ray passes through the tree's upright cylinder
+        vec2 f = ro.xz - tree.at.xz;
+        float a = dot(rd.xz, rd.xz) + 1e-6, b = dot(f, rd.xz), R = tree.r + 0.65;
+        float h = b * b - a * (dot(f, f) - R * R);
+        if (h > 0.0) {
+          h = sqrt(h);
+          float s = max((-b - h) / a, t), stop_ = min((-b + h) / a, leave + 0.3);
+          for (int j = 0; j < 26; j++) {
+            if (s > stop_) break;
+            float near = treeSdf(ro + rd * s, tree);
+            if (near < 0.02 + s * 0.0012) { hitTree = tree; return s; }
+            s += near * 0.62;
+          }
+        }
+      }
+      if (leave >= end) break;
+      t = leave;
+      if (next.x < next.y) { id.x += way.x; next.x += each.x; }
+      else { id.y += way.y; next.y += each.y; }
+    }
+  }
+  return -1.0;
+}
+
+vec3 shadeTree(vec3 p, vec3 eye) {
+  vec2 e = vec2(0.09, -0.09);
+  vec3 n = normalize(e.xyy * treeSdf(p + e.xyy, hitTree) + e.yyx * treeSdf(p + e.yyx, hitTree) +
+                     e.yxy * treeSdf(p + e.yxy, hitTree) + e.xxx * treeSdf(p + e.xxx, hitTree));
+  vec3 q = p - hitTree.at;
+  bool wood = length(q.xz) < 0.24 && q.y < -hitTree.r * 0.7;
+  vec3 albedo = wood ? vec3(0.07, 0.055, 0.042) : mix(vec3(0.06, 0.085, 0.045), vec3(0.11, 0.115, 0.05), hitTree.seed);
+  if (!wood) albedo *= 0.45 + 1.2 * texture(uNoise, (p + vec3(0.0, 0.0, uTravel)).yzx * 1.7).r;
+  // leaves deep in the crown and low down get less sky
+  float open = p.y < 1.4 ? 0.6 : smoothstep(-1.1, 1.0, q.y / hitTree.r) * 0.75 + 0.25;
+  open *= 0.55 + 0.45 * smoothstep(0.5, 1.05, length(q) / hitTree.r);
+  // moonlight also comes through the thin edge of the crown
+  float edge = pow(1.0 - abs(dot(n, normalize(p - eye))), 3.0);
+  return litByAll(p, n, albedo) * open * 2.1 + albedo * vec3(0.16, 0.22, 0.32) * edge * smoothstep(-0.4, 0.8, n.y);
+}
+
+// how much moonlight reaches the ground between the trees
+float shadeFromTrees(vec3 p) {
+  float side = p.x < 0.0 ? -1.0 : 1.0;
+  float ragged = (texture(uNoise, vec3(p.x, 0.0, p.z + uTravel) * 0.21).r - 0.45) * 2.2;
+  vec2 from = p.xz + MOON.xz / MOON.y * 5.0;
+  vec2 home = floor(vec2(side * from.x - VERGE, from.y + uTravel) / PLOT);
+  float light = 1.0;
+  for (int i = -1; i < 2; i++)
+    for (int j = -1; j < 2; j++) {
+      Tree tree = treeIn(home + vec2(i, j), side);
+      if (tree.r <= 0.0) continue;
+      float away = length(p.xz + MOON.xz / MOON.y * tree.at.y - tree.at.xz) + ragged;
+      light *= 0.12 + 0.88 * smoothstep(tree.r * 0.75, tree.r * 1.35, away);
+    }
+  return light;
+}
+
+// dark contact patch under something standing on the road
+float under(vec2 p, vec2 at, vec2 half_) {
+  vec2 q = abs(p - at) - half_;
+  return 1.0 - 0.8 * smoothstep(0.9, -0.25, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0));
+}
+
+// noise that does not visibly repeat: each layer is turned, and drifts through the volume
+float land(vec2 w, float scale, float turn) {
+  vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * w * scale;
+  return texture(uNoise, vec3(q, dot(w, vec2(0.0131, 0.0173)) + turn)).r;
+}
+
+vec3 shadeLand(vec3 p, vec3 rd, float dist) {
+  vec2 w = vec2(p.x, p.z + uTravel);
+  float x = abs(p.x);
+  float close = 1.0 - smoothstep(18.0, 60.0, dist);
+  float mid = 1.0 - smoothstep(50.0, 130.0, dist);
+  float broad = land(w, 0.021, 0.5);
+  float lumps = mix(0.45, land(w, 0.11, 1.1), mid);
+  float grit = mix(0.45, land(w, 0.73, 2.3), close);
+  float near = 1.0 - smoothstep(6.0, 24.0, dist);
+  grit += ((land(w, 2.9, 0.7) - 0.45) * 0.9 + (land(w, 7.3, 1.7) - 0.45) * 0.7) * near;
+  float wander = (land(w, 0.07, 0.2) - 0.45) * 1.6;
+  float gravel = smoothstep(4.75, 4.95, x);
+  float grass = smoothstep(5.6, 6.7, x + wander);
+
+  // asphalt: worn wheel tracks and old repairs
+  float track = exp(-pow((abs(x - 1.95) - 0.8) / 0.34, 2.0));
+  vec2 slab = vec2(floor(p.x / 4.0), floor(w.y / 13.0));
+  float repair = step(0.72, hash(dot(slab, vec2(13.1, 7.7))));
+  vec3 albedo = vec3(0.058, 0.06, 0.066) * (0.5 + grit * 0.8 + (broad - 0.45) * 0.9);
+  albedo *= (1.0 - 0.28 * track) * (1.0 - 0.3 * repair);
+  float paint = max(step(x, 0.09) * step(mod(w.y, 9.0), 4.0), step(abs(x - 4.0), 0.09));
+  albedo = mix(albedo, vec3(0.62, 0.62, 0.57), paint * (0.4 + 0.6 * smoothstep(0.25, 0.5, grit)));
+  vec3 stones = vec3(0.12, 0.108, 0.092) * (0.35 + grit * 1.3);
+  vec3 turf = mix(vec3(0.05, 0.068, 0.034), vec3(0.115, 0.1, 0.058), smoothstep(0.32, 0.62, broad * 0.6 + lumps * 0.4)) * (0.45 + grit * 1.1);
+  // ploughed fields beyond the trees
+  float field = smoothstep(35.0, 38.0, x + wander * 2.0);
+  float plot = floor(w.y / 46.0);
+  float furrow = sin((hash(plot) < 0.5 ? w.x + w.y * 0.15 : w.y - w.x * 0.2) * 3.2) * field * (1.0 - smoothstep(30.0, 95.0, dist));
+  turf = mix(turf, mix(vec3(0.09, 0.072, 0.052), vec3(0.06, 0.08, 0.04), hash(plot + 4.0)) * (0.7 + lumps * 0.6), field);
+  albedo = mix(mix(albedo, stones, gravel), turf, grass);
+
+  // relief, so the moon and the lamps catch one side of every lump
+  float h = 0.35;
+  vec2 slope = vec2(land(w + vec2(h, 0.0), 0.11, 1.1), land(w + vec2(0.0, h), 0.11, 1.1)) - land(w, 0.11, 1.1);
+  vec2 fine = vec2(land(w + vec2(0.06, 0.0), 0.73, 2.3), land(w + vec2(0.0, 0.06), 0.73, 2.3)) - land(w, 0.73, 2.3);
+  vec2 tilt = slope * 7.0 * grass * mid + fine * 2.2 * close * max(gravel * 0.8, 0.12);
+  tilt.x += (p.x < 0.0 ? -1.0 : 1.0) * -0.3 * smoothstep(5.0, 6.0, x) * smoothstep(8.5, 6.5, x); // the bank falls away
+  tilt += vec2(0.9, 0.3) * furrow * 0.5;
+  vec3 n = normalize(vec3(-tilt.x, 1.0, -tilt.y));
+
+  moonlit = shadeFromTrees(p);
+  float contact = under(p.xz, vec2(LANE, uDist + 3.0), vec2(1.2, 3.0)) * under(p.xz, vec2(LANE, uDist - 2.2), vec2(0.8, 1.9)) *
+                  under(p.xz, vec2(1.9, uDist - 10.0), vec2(0.8, 1.9)) * under(p.xz, vec2(-4.6, uDist - 7.0), vec2(0.8, 1.9)) *
+                  under(p.xz, behind().xz, vec2(0.8, 1.9)) * under(p.xz, towerBase().xz, vec2(2.2)) *
+                  under(p.xz, officeBase().xz, vec2(8.0, 3.5));
+  vec3 c = litByAll(p, n, albedo * contact) * 1.9 * mix(1.0, 0.8 + 0.2 * moonlit, grass);
+  moonlit = 1.0;
+
+  // the road is damp: puddles in the worn tracks mirror the lamps
+  float wet = (1.0 - gravel) * smoothstep(0.4, 0.62, broad * 0.5 + lumps * 0.4 + track * 0.14) * (1.0 - paint * 0.7);
+  vec3 r = reflect(rd, normalize(vec3((grit - 0.45) * 0.05, 1.0, (lumps - 0.45) * 0.05)));
+  float fres = 0.06 + 0.94 * pow(1.0 - max(-rd.y, 0.0), 5.0);
+  c += (lamps(p, r, 1e4) * 1.6 + vec3(0.05, 0.07, 0.11)) * fres * (0.12 * (1.0 - gravel) + wet) * contact;
   return c;
 }
 
@@ -373,7 +620,7 @@ vec3 shadeObject(vec3 p, float m) {
   vec3 q = p - vec3(LANE, 0.0, uDist);
   vec3 albedo = m < 1.5 ? vec3(0.11, 0.09, 0.075) : m < 2.5 ? vec3(0.05) : m < 3.5 ? vec3(0.012) : m < 4.5 ? vec3(0.018, 0.022, 0.018) : m < 5.5 ? vec3(0.035, 0.045, 0.065) : mod(floor(p.y / 4.5), 2.0) < 1.0 ? vec3(0.45, 0.04, 0.03) : vec3(0.5, 0.5, 0.52);
   float emit = 0.0;
-  if (m > 4.5 && m < 5.5) {
+  if (m > 4.5 && m < 5.5 && p.z > uDist - 30.0) {
     float wz = p.z - (uDist - 2.15);
     if (abs(p.y - 1.2) < 0.17 && wz < 0.45 && abs(p.x - LANE) < 0.62) albedo = vec3(0.004);
     if (abs(p.y - 0.62) < 0.09 && wz < -1.75 && abs(p.x - LANE) < 0.24) albedo = vec3(0.3, 0.26, 0.05);
@@ -389,11 +636,6 @@ vec3 shadeObject(vec3 p, float m) {
     }
   }
   return litByAll(p, n, albedo) * (1.0 + emit) + (m > 5.5 ? albedo * 0.3 : vec3(0.0));
-}
-
-float capsule(vec3 p, vec3 a, vec3 b, float r) {
-  vec3 pa = p - a, ba = b - a;
-  return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - r;
 }
 
 const vec3 WHEEL = vec3(0.0, -0.505, 0.62);
@@ -415,7 +657,8 @@ vec2 cockpit(vec3 p) {
   float spokes = min(box(w - vec3(0.0, -0.015, 0.0), vec3(0.19, 0.016, 0.01), 0.008), box(w - vec3(0.0, -0.1, 0.0), vec3(0.018, 0.09, 0.01), 0.008));
   part(res, min(rim, min(spokes, box(w, vec3(0.065, 0.045, 0.025), 0.022))), 3.0);
   part(res, box(p - vec3(-0.43, -0.49, 0.66), vec3(0.135, 0.082, 0.012), 0.01), 4.0);
-  part(res, box(p - vec3(-0.66, -0.37, 0.72), vec3(0.042, 0.082, 0.008), 0.012), 5.0);
+  part(res, box(p - vec3(uPhone, -0.221, 0.63), vec3(0.107, 0.196, 0.01), 0.016), 5.0);
+  part(res, capsule(p, vec3(uPhone, -0.3, 0.66), vec3(uPhone + 0.02, -0.5, 0.8), 0.016), 6.0);
   part(res, capsule(p, vec3(0.66, -0.42, 1.0), vec3(0.5, 0.5, 0.5), 0.045), 6.0);
   part(res, capsule(p, vec3(-1.08, -0.42, 1.08), vec3(-0.82, 0.52, 0.55), 0.045), 6.0);
   part(res, box(p - vec3(-0.3, 0.49, 0.62), vec3(1.3, 0.07, 0.1), 0.04), 6.0);
@@ -491,18 +734,17 @@ vec3 shadeCockpit(vec3 p, vec3 rd, float m) {
     float road = smoothstep(0.004, 0.002, abs(q.x - 0.025 * sin(q.y * 38.0)));
     c += vec3(0.012, 0.03, 0.05) + vec3(0.1, 0.45, 0.8) * road * 0.5 + vec3(0.9) * smoothstep(0.009, 0.006, length(q - vec2(0.0, -0.03)));
   }
-  if (m > 4.5 && m < 5.5 && n.z < -0.5) c = vec3(0.006, 0.008, 0.012) + fogLight * fres * 0.4 + uAlert * vec3(1.4, 0.07, 0.04) * (0.7 + 0.3 * sin(uTime * 9.0));
-  vec3 pv = vec3(-0.66, -0.3, 0.68) - p;
-  c += albedo * uAlert * vec3(1.0, 0.05, 0.03) * max(dot(n, normalize(pv)), 0.0) * 0.12 / (0.02 + dot(pv, pv));
+  float pulse = uAlert * (0.8 + 0.2 * sin(uTime * 5.0));
+  if (m > 4.5 && m < 5.5 && n.z < -0.5) {
+    // the glass: asleep it only mirrors the fog, with a warning it burns red from the top
+    vec2 q = p.xy - vec2(uPhone, -0.221);
+    float glass = step(box(vec3(q, 0.0), vec3(0.1, 0.189, 1.0), 0.012), 0.0);
+    c = vec3(0.004) + glass * (vec3(0.005, 0.007, 0.011) + fogLight * fres * 0.4 + pulse * mix(vec3(0.016, 0.004, 0.005), vec3(0.3, 0.016, 0.01), smoothstep(-0.12, 0.24, q.y)));
+  }
+  vec3 pv = vec3(uPhone, -0.22, 0.56) - p;
+  if (m < 4.5 || m > 5.5) c += (albedo + 0.002) * pulse * vec3(1.0, 0.11, 0.06) * max(dot(n, normalize(pv)), 0.0) * 0.28 / (0.03 + dot(pv, pv));
   if (m > 6.5 && m < 7.5 && n.z < -0.5) c = vec3(0.012, 0.015, 0.022) * (1.0 + 2.0 * smoothstep(0.31, 0.28, p.y));
   return c;
-}
-
-void camera(out vec3 camA, out vec3 aimA, out vec3 camB, out vec3 aimB) {
-  camA = vec3(-6.0, 3.0, uDist - 18.0);
-  aimA = vec3(LANE + 1.0, 1.4, uDist - 3.0);
-  camB = vec3(-9.0, 32.0, uDist - 16.0);
-  aimB = vec3(22.0, 24.0, uDist + 34.0);
 }
 
 void main() {
@@ -513,12 +755,15 @@ void main() {
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + fract(uTime * 7.31));
 
   if (uShot >= 0.0) {
-      vec3 camA, aimA, camB, aimB;
-    camera(camA, aimA, camB, aimB);
     float first = smoothstep(0.0, 0.2, uShot);
-    float second = smoothstep(0.74, 0.9, uShot);
-    ro = mix(mix(camA, vec3(-9.0, 12.0, uDist - 31.0), first), camB, second);
-    vec3 aim = mix(mix(aimA, vec3(1.0, 6.5, uDist + 17.0), first), aimB, second);
+    ro = mix(vec3(-6.0, 3.0, uDist - 18.0), vec3(-9.0, 12.0, uDist - 31.0), first);
+    vec3 aim = mix(vec3(LANE + 1.0, 1.4, uDist - 3.0), vec3(1.0, 6.5, uDist + 17.0), first);
+    // then it falls in behind the dot, and closes up as the dot reaches the car
+    float chase = smoothstep(0.55, 0.65, uShot);
+    float close = smoothstep(0.88, 0.97, uShot);
+    float m = flown();
+    ro = mix(ro, route(m - mix(16.0, 3.4, close)) + vec3(0.0, mix(2.6, 0.25, close), 0.0), chase);
+    aim = mix(aim, route(m), chase);
     vec3 fwd = normalize(aim - ro);
     vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));
     rd = normalize(fwd + (right * uv.x + cross(fwd, right) * uv.y) * 0.62);
@@ -548,11 +793,13 @@ void main() {
     t += min(h.x, 6.0) * 0.9;
   }
 
-  float tree = trees(ro, rd, tHit);
+  float tree = uShot >= 0.0 ? forest(ro, rd, tHit) : trees(ro, rd, tHit);
   if (tree > 0.0) { tHit = tree; mat = 4.0; }
 
   vec3 col = sky(rd);
-  if (mat > 8.0) col = shadeRoad(ro + rd * tHit, rd);
+  if (uShot >= 0.0 && mat > 8.0) col = mix(shadeLand(ro + rd * tHit, rd, tHit), col, smoothstep(100.0, 160.0, tHit));
+  else if (uShot >= 0.0 && tree > 0.0) col = mix(shadeTree(ro + rd * tHit, ro), col, smoothstep(100.0, 160.0, tHit));
+  else if (mat > 8.0) col = shadeRoad(ro + rd * tHit, rd);
   else if (tree > 0.0) col = litByAll(ro + rd * tHit, vec3(rd.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0), vec3(0.016, 0.02, 0.016));
   else if (mat > 0.0) col = shadeObject(ro + rd * tHit, mat);
 
@@ -569,7 +816,7 @@ void main() {
     vec3 p = ro + rd * (prev + dt * jitter);
     prev = next;
     float sig = density(p);
-    vec3 light = vec3(0.010, 0.015, 0.026);
+    vec3 light = uShot < 0.0 ? vec3(0.010, 0.015, 0.026) : vec3(0.019, 0.027, 0.043);
     light += (headlight(p, -1.0) + headlight(p, 1.0)) * 0.085;
     light += lampLight(p) * 0.2;
     for (float s = -1.0; s < 2.0; s += 2.0) {
@@ -583,8 +830,18 @@ void main() {
   col = col * trans + scatter + lamps(ro, rd, tHit);
   if (uShot >= 0.0) {
     col += signals(ro, rd);
+    // the accident is marked on the road itself
+    float found = smoothstep(0.41, 0.45, uShot) * (1.0 - smoothstep(0.58, 0.64, uShot));
+    float rt = -ro.y / min(rd.y, -1e-4);
+    if (found > 0.0 && rt < tHit + 0.1) {
+      float r = length((ro + rd * rt).xz - vec2(LANE + 0.4, uDist - 4.0));
+      float w = rt * 0.0016;
+      float wave = 11.0 + fract(uTime * 0.5) * 9.0;
+      float line = 0.7 * smoothstep(w * 2.0 + 0.03, w * 0.5, abs(r - 11.0)) + smoothstep(w * 2.0 + 0.03, w * 0.5, abs(r - wave)) * (1.0 - fract(uTime * 0.5)) * 0.6;
+      col += vec3(1.0, 0.13, 0.07) * found * (line + 0.07 * smoothstep(11.0, 4.0, r));
+    }
     // aircraft warning light on the mast
-    col += glow(ro, rd, 1e4, towerBase() + vec3(0.0, 31.6, 0.0), vec3(1.0, 0.05, 0.02) * step(0.0, sin(uTime * 3.0)), 0.2);
+    col += glow(ro, rd, 1e4, towerBase() + vec3(0.0, 31.6, 0.0), vec3(1.0, 0.05, 0.02) * step(0.0, sin(uTime * 3.0)) * (1.0 - smoothstep(0.62, 0.67, uShot)), 0.2);
   }
   if (uCrack > 0.0) col += cracks(uv) * uCrack;
 
@@ -637,6 +894,58 @@ const STOPPED = [
   { name: "Car 3", at: [-4.6, 1.6, -7], lat: 28.4594, offset: [-200, 24] },
 ];
 
+// ?live=1 sends these cars to the real detector: 72 km/h, then stopped, on the same stretch of road
+const LIVE_CARS = [0.056, 0.05, 0.043, 0.046]; // km past the kilometre entered on the setup page
+const LIVE_SPEEDS = [CRUISE, CRUISE, 30, 0, 0];
+/** where in the tower shot the coordinates reach the office */
+const REACHED = TOWER + 22 * 0.31;
+
+type Live = { state: "off" | "ready" | "signed-out" | "failed" | "found"; alertId?: string; lambda?: string; dynamo?: string; ticket?: string };
+
+async function askDetector(): Promise<Live> {
+  try {
+    // set by /fog-test/setup in the address
+    const road = parseRoad(Object.fromEntries(new URLSearchParams(window.location.search)));
+    const now = Date.now();
+    const res = await fetch("/api/ahead/accident", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        // no n8n messages; the phone is rung separately, when the car behind is warned
+        notify: false,
+        fresh: true,
+        authority: true,
+        road,
+        readings: LIVE_CARS.flatMap((past, car) =>
+          LIVE_SPEEDS.map((speedKmh, i) => ({ vehicleId: `scene-${car}`, km: (road ?? DEFAULT_ROAD).km + past, speedKmh, observedAt: now - (LIVE_SPEEDS.length - 1 - i) * 1000 }))
+        ),
+      }),
+    });
+    if (res.status === 401 || res.status === 403) return { state: "signed-out" };
+    const { alert, ticket, authority } = (await res.json()) as { alert: AccidentAlert | null; ticket: string | null; authority?: Delivery };
+    if (authority && authority.status !== "sent") console.warn("Authority Telegram not sent:", authority.detail);
+    if (!alert) return { state: "failed" };
+    const onLambda = alert.detectedOn === "lambda";
+    return {
+      state: "found",
+      alertId: alert.alertId,
+      ticket: ticket ?? undefined,
+      lambda: onLambda ? `Found ${alert.vehiclesStopped} stopped vehicles` : "Not reached. Detected in the app",
+      dynamo: !onLambda ? "Not used" : alert.repeat ? "Repeat alert blocked" : `Saved ${alert.alertId}`,
+    };
+  } catch {
+    return { state: "failed" };
+  }
+}
+
+/** one ordinary reading while the first drive plays, so the detector is awake when it matters */
+const wakeDetector = () =>
+  fetch("/api/ahead/accident", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ notify: false, fresh: true, readings: [{ vehicleId: "wake", km: 10, speedKmh: CRUISE, observedAt: Date.now() }] }),
+  }).catch(() => {});
+
 type Pin = { x: number; y: number; dx: number; dy: number };
 
 const smooth = (a: number, b: number, v: number) => {
@@ -652,13 +961,12 @@ function pinsFor(shot: number, distance: number, width: number, height: number):
   const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const unit = (a: number[]) => a.map((v) => v / Math.sqrt(dot(a, a)));
   const first = smooth(0, 0.2, shot);
-  const second = smooth(0.74, 0.9, shot);
-  const ro = mix(mix([-6, 3, distance - 18], [-9, 12, distance - 31], first), [-9, 32, distance - 16], second);
-  const aim = mix(mix([-0.85, 1.4, distance - 3], [1, 6.5, distance + 17], first), [22, 24, distance + 34], second);
+  const ro = mix([-6, 3, distance - 18], [-9, 12, distance - 31], first);
+  const aim = mix([-0.85, 1.4, distance - 3], [1, 6.5, distance + 17], first);
   const fwd = unit(sub3(aim, ro));
   const right = unit(cross([0, 1, 0], fwd));
   const up = cross(fwd, right);
-  return [...STOPPED, { at: [-30, 19, 46], offset: [-290, -70] }].map((car) => {
+  return STOPPED.map((car) => {
     const v = sub3([car.at[0], car.at[1], distance + car.at[2]], ro);
     const depth = Math.max(dot(v, fwd), 0.1) * 0.62;
     const x = ((dot(v, right) / depth) * height + width) / 2;
@@ -667,20 +975,26 @@ function pinsFor(shot: number, distance: number, width: number, height: number):
   });
 }
 
-const PHONES = [
-  { name: "Car A", at: "28.4568° N, 77.0266° E", where: "300 m behind", behind: true },
-  { name: "Car B", at: "28.4550° N, 77.0266° E", where: "500 m behind", behind: true },
-  { name: "Car C", at: "28.4622° N, 77.0266° E", where: "300 m past it", behind: false },
-];
+// the services at work while the office handles the accident, and when each one starts
+const SERVICES = [
+  { name: "AWS Lambda", job: "Detects the stop", logo: "/aws/lambda.svg", from: 0.41, live: "lambda" },
+  { name: "Amazon DynamoDB", job: "Saves one alert, blocks repeats", logo: "/aws/dynamodb.svg", from: 0.46, live: "dynamo" },
+  { name: "Amazon Polly", job: "Speaks it in Hindi and English", logo: "/aws/polly.svg", from: 0.51, live: null },
+] as const;
 
 export default function FogTest() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const phoneRef = useRef<HTMLDivElement>(null);
   const soundRef = useRef<Sound | null>(null);
   const autoplay = useRef(false);
   const modeRef = useRef<Mode>("ready");
   const restart = useRef(false);
+  const playRef = useRef<() => void>(() => {});
+  // while the film plays itself, hide the hints and buttons
+  const [filming, setFilming] = useState(false);
+  const [live, setLive] = useState<Live>({ state: "off" });
   const [mode, setMode] = useState<Mode>("ready");
-  const [view, setView] = useState(() => ({ ...frameAt(0), flash: 0, waiting: false, pins: [] as Pin[], speedNow: 58, tick: 0 }));
+  const [view, setView] = useState(() => ({ ...frameAt(0), flash: 0, waiting: false, pins: [] as Pin[], speedNow: CRUISE, tick: 0, held: false, ended: false }));
   const [fps, setFps] = useState(0);
   const [error, setError] = useState("");
 
@@ -716,7 +1030,7 @@ export default function FogTest() {
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
-    const names = ["uRes", "uTime", "uTravel", "uDist", "uVis", "uSpeed", "uWreck", "uCrack", "uAlert", "uJolt", "uShot"] as const;
+    const names = ["uRes", "uTime", "uTravel", "uDist", "uVis", "uSpeed", "uWreck", "uCrack", "uAlert", "uJolt", "uShot", "uPhone"] as const;
     const uni = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(program, n)])) as Record<(typeof names)[number], WebGLUniformLocation | null>;
 
     // ?t=12 holds one moment of the story, for judging a single frame
@@ -731,6 +1045,15 @@ export default function FogTest() {
     let since = 0;
     let ui = 0;
     let previous = 0;
+    // ?live=1: each play asks the real detector once, then rings the real phone once
+    const isLive = held === null && new URLSearchParams(window.location.search).get("live") === "1";
+    let asked: Promise<Live> | null = null;
+    let rung = false;
+    if (isLive) {
+      void fetch("/api/ahead/accident")
+        .then((res) => setLive({ state: res.ok ? "ready" : "signed-out" }))
+        .catch(() => setLive({ state: "failed" }));
+    }
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       if (!start) start = last = since = now;
@@ -741,6 +1064,9 @@ export default function FogTest() {
         restart.current = false;
         t = previous = 0;
         hitAt = -1e9;
+        asked = null;
+        rung = false;
+        if (isLive) void wakeDetector();
       }
       if (held !== null) {
         t = Number(held);
@@ -762,11 +1088,32 @@ export default function FogTest() {
       }
       const f = frameAt(t);
       // the jolt plays in real time, even if the scroll stops on the impact
-      if (previous < IMPACT && t >= IMPACT) hitAt = now;
+      if (previous < IMPACT && t >= IMPACT && t - previous < 1) hitAt = now;
       const since_hit = (now - hitAt) / 1000;
-      const jolt = Math.exp(-since_hit * 4) * Math.sin(since_hit * 55) * 0.09;
-      const flash = t < IMPACT + 1 ? 0.55 * Math.exp(-since_hit * 7) : 0;
+      // the nose dives under braking, then the whole view is thrown
+      const dive = t >= BRAKE && t < IMPACT ? -0.035 * smooth(BRAKE, BRAKE + 0.35, t) : 0;
+      const jolt = dive + Math.exp(-since_hit * 4) * Math.sin(since_hit * 55) * 0.16;
+      const flash = t < IMPACT + 1 ? 0.35 * Math.exp(-since_hit * 14) : 0;
       soundRef.current?.update(previous, t, f);
+      if (isLive && !asked && t >= REACHED) {
+        asked = askDetector();
+        void asked.then(setLive);
+      }
+      if (isLive && asked && !rung && t >= ALERT) {
+        rung = true;
+        void asked
+          .then(async (found) => {
+            if (found.state !== "found") return;
+            const res = await fetch("/api/ahead/accident/phone", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ ticket: found.ticket }),
+            });
+            const { phone } = (await res.json()) as { phone?: { status: string; detail: string } };
+            if (phone?.status !== "sent") console.warn("Telegram not sent:", phone?.detail ?? res.status);
+          })
+          .catch(() => {});
+      }
       previous = t;
 
       const width = Math.round(Math.min(canvas.clientWidth, 1400) * scale);
@@ -780,22 +1127,38 @@ export default function FogTest() {
       gl.uniform1f(uni.uTime, (now - start) / 1000);
       gl.uniform1f(uni.uTravel, travelAt(t));
       gl.uniform1f(uni.uDist, f.distance);
-      gl.uniform1f(uni.uVis, f.shot >= 0 ? 190 : 42);
+      // the fog closes in again as we come down to the road
+      gl.uniform1f(uni.uVis, f.shot >= 0 ? 190 - 140 * smooth(0.8, 0.96, f.shot) : 30);
       gl.uniform1f(uni.uShot, f.shot);
       gl.uniform1f(uni.uSpeed, f.speed);
       gl.uniform1f(uni.uWreck, f.wreck ? 1 : 0);
       gl.uniform1f(uni.uCrack, f.crack);
       gl.uniform1f(uni.uAlert, f.alert ? 1 : 0);
       gl.uniform1f(uni.uJolt, jolt);
+      // the phone on the dashboard, kept on screen when the window is narrow; must match cockpit()
+      const aspect = width / height;
+      const ringing = t >= ALERT && t < ALERT + RING && (t - ALERT) % 0.6 < 0.4;
+      const phoneAt = Math.min(0.8, aspect - 0.28) + (ringing ? Math.sin(now * 0.16) * 0.007 : 0);
+      gl.uniform1f(uni.uPhone, phoneAt * 0.4464);
+      if (phoneRef.current) {
+        const half = canvas.clientHeight / 2;
+        const unit = half / (0.62 * 0.72);
+        const style = phoneRef.current.style;
+        style.width = `${0.2 * unit}px`;
+        style.height = `${0.378 * unit}px`;
+        style.fontSize = `${0.0135 * unit}px`;
+        const y = (-0.221 / 0.62 + 0.14 - jolt) / 0.72;
+        style.transform = `translate(${canvas.clientWidth / 2 + phoneAt * half - 0.1 * unit}px, ${half - y * half - 0.189 * unit}px)`;
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       if (now - ui > 50) {
         ui = now;
         const pins = f.shot >= 0 ? pinsFor(f.shot, f.distance, canvas.clientWidth, canvas.clientHeight) : [];
         // the cars' speed falls to zero, and their coordinates stop changing
-        const speedNow = Math.round(58 * (1 - smooth(0.16, 0.32, f.shot)));
+        const speedNow = Math.round(CRUISE * (1 - smooth(0.14, 0.26, f.shot)));
         const tick = speedNow > 0 ? Math.floor(now / 140) % 9 : 0;
-        setView({ ...f, flash, waiting: modeRef.current === "scroll" && t < HANDOVER + 0.4, pins, speedNow, tick });
+        setView({ ...f, flash, waiting: modeRef.current === "scroll" && t < HANDOVER + 0.4, pins, speedNow, tick, held: held !== null, ended: t > END - 2 });
       }
       frames += 1;
       if (now - since > 1000) {
@@ -810,9 +1173,18 @@ export default function FogTest() {
     };
     // P drives the whole story by itself, for a steady screen recording
     const key = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === "p") autoplay.current = !autoplay.current;
+      if (e.key.toLowerCase() !== "p" || e.repeat || e.metaKey || e.ctrlKey) return;
+      // on the first screen it plays the whole film; later it pauses and resumes the scrolling part
+      if (modeRef.current === "ready" && held === null) {
+        playRef.current();
+        autoplay.current = true;
+      } else autoplay.current = !autoplay.current;
+      setFilming(autoplay.current);
     };
-    const stop = () => (autoplay.current = false);
+    const stop = () => {
+      autoplay.current = false;
+      setFilming(false);
+    };
     window.addEventListener("keydown", key);
     window.addEventListener("wheel", stop, { passive: true });
     window.addEventListener("touchstart", stop, { passive: true });
@@ -832,109 +1204,128 @@ export default function FogTest() {
     soundRef.current?.close();
     soundRef.current = createSound();
     autoplay.current = false;
+    setFilming(false);
     window.scrollTo(0, 0);
     modeRef.current = "video";
     restart.current = true;
     setMode("video");
   };
 
-  const sans = "var(--font-sans), system-ui, sans-serif";
+  useEffect(() => {
+    playRef.current = play;
+  });
+
+  const stopped = view.speedNow === 0;
+  // the phone counts down as the car gets nearer
+  const metres = Math.max(10, Math.min(300, Math.round(view.distance / 10) * 10));
   return (
-    <div style={{ height: mode === "scroll" ? "2000vh" : "100vh", background: "#05070b" }}>
-    <main style={{ position: "fixed", inset: 0, background: "#05070b", color: "#eef2f6", fontFamily: sans, overflow: "hidden" }}>
-      <canvas ref={canvasRef} style={{ width: "100%", height: "100%", display: "block" }} aria-label="From the driver's seat on a foggy highway at night" />
-      <div style={{ position: "absolute", inset: 0, background: "#000", opacity: view.black, pointerEvents: "none" }} />
-      <div style={{ position: "absolute", inset: 0, background: "#ff3b30", opacity: view.flash, pointerEvents: "none" }} />
+    <div style={{ height: mode === "scroll" ? "2300vh" : "100vh", background: "#05070b" }}>
+      <main className="fg" style={{ position: "fixed", inset: 0, background: "#05070b", overflow: "hidden" }}>
+        <canvas ref={canvasRef} style={{ width: "100%", height: "100%", display: "block" }} aria-label="From the driver's seat on a foggy highway at night" />
 
-      {view.alert && (
-        <div role="alert" style={{ position: "absolute", top: "7%", right: "4%", width: "min(360px, 80vw)", padding: "14px 16px", borderRadius: 16, background: "rgba(16,21,30,0.94)", border: "1px solid #ff3b30" }}>
-          <p style={{ margin: 0, fontSize: 12, color: "#ff8a80" }}>SYGNAL · now</p>
-          <p style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>Accident 300 m ahead</p>
-          <p style={{ margin: "4px 0 0", fontSize: 15 }}>Traffic has stopped in fog. Slow down now.</p>
-          <p lang="hi" style={{ margin: "6px 0 0", fontSize: 15, color: "#c6cfdc" }}>300 मीटर आगे दुर्घटना। अभी गति धीमी करें।</p>
+        {/* what the phone on the dashboard shows */}
+        <div ref={phoneRef} className="fg-phone" style={{ visibility: view.shot < 0 && view.title === 0 ? "visible" : "hidden" }}>
+          {view.alert ? (
+            <div role="alert" className="fg-p-alert">
+              <p className="fg-p-who">SYGNAL</p>
+              <p className="fg-p-far">{metres} m</p>
+              <p className="fg-p-what">Accident ahead. Slow down now.</p>
+              <p lang="hi" className="fg-p-hi">{metres} मीटर आगे दुर्घटना। अभी गति धीमी करें।</p>
+            </div>
+          ) : (
+            <p className="fg-p-clock">4:30</p>
+          )}
         </div>
-      )}
 
-      {view.caption && (
-        <p style={{ position: "absolute", left: 0, right: 0, ...(view.black > 0.5 ? { top: "45%" } : view.shot >= 0 ? { bottom: "9%" } : { top: "13%" }), margin: 0, padding: "0 16px", textAlign: "center", fontSize: "clamp(22px, 3.4vw, 46px)", fontWeight: 600, textShadow: "0 2px 18px rgba(0,0,0,0.9)" }}>
-          {view.caption}
-        </p>
-      )}
+        <div style={{ position: "absolute", inset: 0, background: "#000", opacity: view.black, pointerEvents: "none" }} />
+        <div style={{ position: "absolute", inset: 0, background: "#ff3b30", opacity: view.flash, pointerEvents: "none" }} />
 
-      {view.shot >= 0.82 && view.black < 0.5 && (
-        <div style={{ position: "absolute", top: "6%", left: "4%", width: "min(340px, 80vw)", padding: "14px 16px", borderRadius: 16, background: "rgba(16,21,30,0.92)", border: "1px solid rgba(238,242,246,0.25)", fontSize: 14 }}>
-          <p style={{ margin: 0, fontSize: 12, color: "#8b96a8" }}>Phone locations from the network</p>
-          {PHONES.map((phone) => {
-            const warn = phone.behind && view.shot >= 0.9;
-            return (
-              <div key={phone.name} style={{ marginTop: 10, opacity: !phone.behind && view.shot >= 0.9 ? 0.4 : 1 }}>
-                <p style={{ margin: 0, display: "flex", justifyContent: "space-between", gap: 12, fontWeight: 600 }}>
-                  <span>{phone.name}</span>
-                  <span style={{ color: warn ? "#ff8a80" : "#c6cfdc" }}>{view.shot < 0.9 ? phone.where : warn ? "Warned" : "Not warned"}</span>
-                </p>
-                <p style={{ margin: "2px 0 0", font: "12px ui-monospace, monospace", color: "#8b96a8" }}>{phone.at}</p>
+        {view.caption && (
+          <p key={view.caption} className="fg-caption" style={view.black > 0.5 && view.shot < 0 ? { top: "46%" } : view.shot >= 0 ? { bottom: "8%" } : { top: "17%" }}>
+            {view.caption}
+          </p>
+        )}
+
+        {view.shot >= 0.05 && view.shot < 0.46 && view.black < 0.5 && (
+          // the coordinates matter until they reach the office, then they step back
+          <div style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: view.shot < 0.41 ? 1 : 0, transition: "opacity 0.8s" }}>
+            <svg width="100%" height="100%" style={{ position: "absolute", inset: 0 }} aria-hidden="true">
+              {view.pins.map((p, i) => (
+                <line key={i} x1={p.x} y1={p.y} x2={p.x + p.dx + (p.dx > 0 ? -8 : p.dx < -60 ? 180 : 24)} y2={p.y + p.dy + (Math.abs(p.dx) < 60 ? 42 : 18)} stroke={stopped ? "#ff5b45" : "#f3e3c8"} strokeWidth="1" opacity="0.45" />
+              ))}
+            </svg>
+            {view.pins.map((p, i) => (
+              <div key={STOPPED[i].name} className={`fg-tag${stopped ? " fg-stopped" : ""}`} style={{ left: p.x + p.dx, top: p.y + p.dy }}>
+                <p>{STOPPED[i].name}, {view.speedNow} km/h</p>
+                <p className="fg-mono">{(STOPPED[i].lat - view.tick * 0.0001).toFixed(4)}° N, 77.0266° E</p>
               </div>
-            );
-          })}
-          <p style={{ margin: "12px 0 0", fontSize: 11, color: "#8b96a8" }}>Example data. Needs a telecom partner.</p>
-        </div>
-      )}
-
-      {view.shot >= 0.06 && view.shot < 0.74 && view.black < 0.5 && (
-        <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-          <svg width="100%" height="100%" style={{ position: "absolute", inset: 0 }} aria-hidden="true">
-            {view.pins.slice(0, STOPPED.length).map((p, i) => (
-              <g key={i} stroke={view.speedNow === 0 ? "#ff6b60" : "#c6cfdc"} fill={view.speedNow === 0 ? "#ff6b60" : "#c6cfdc"}>
-                <line x1={p.x} y1={p.y} x2={p.x + p.dx + 70} y2={p.y + p.dy + 22} strokeWidth="1" opacity="0.7" />
-                <circle cx={p.x} cy={p.y} r="3" />
-              </g>
             ))}
-          </svg>
-          {view.pins.slice(0, STOPPED.length).map((p, i) => (
-            <div key={STOPPED[i].name} style={{ position: "absolute", left: p.x + p.dx, top: p.y + p.dy, padding: "6px 10px", borderRadius: 10, background: "rgba(16,21,30,0.92)", border: `1px solid ${view.speedNow === 0 ? "#ff3b30" : "rgba(238,242,246,0.3)"}`, whiteSpace: "nowrap" }}>
-              <p style={{ margin: 0, fontSize: 12, fontWeight: 600 }}>
-                {STOPPED[i].name} · <span style={{ color: view.speedNow === 0 ? "#ff8a80" : "#c6cfdc" }}>{view.speedNow} km/h</span>
-              </p>
-              <p style={{ margin: 0, font: "11px ui-monospace, monospace", color: "#8b96a8" }}>
-                {(STOPPED[i].lat - view.tick * 0.0001).toFixed(4)}° N, 77.0266° E
-              </p>
-            </div>
-          ))}
-          {view.shot >= 0.36 && view.pins[STOPPED.length] && (
-            <div style={{ position: "absolute", left: Math.max(view.pins[STOPPED.length].x - 290, 12), top: Math.max(view.pins[STOPPED.length].y - 90, 60), padding: "10px 14px", borderRadius: 12, background: "rgba(16,21,30,0.94)", border: "1px solid #5bbcff", whiteSpace: "nowrap" }}>
-              <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>SYGNAL office · AWS</p>
-              <p style={{ margin: "4px 0 0", fontSize: 12, color: view.shot >= 0.5 ? "#eef2f6" : "#8b96a8" }}>Lambda detects the stop</p>
-              <p style={{ margin: 0, fontSize: 12, color: view.shot >= 0.58 ? "#eef2f6" : "#8b96a8" }}>DynamoDB saves one alert</p>
-              <p style={{ margin: 0, fontSize: 12, color: view.shot >= 0.64 ? "#eef2f6" : "#8b96a8" }}>Polly speaks it in Hindi and English</p>
-            </div>
-          )}
-          {view.shot >= 0.52 && (
-            <p style={{ position: "absolute", left: "50%", top: "6%", transform: "translateX(-50%)", margin: 0, padding: "10px 20px", borderRadius: 999, background: "#ff3b30", color: "#fff", fontSize: 18, fontWeight: 600, whiteSpace: "nowrap" }}>
-              Accident detected · 4 vehicles stopped
-            </p>
-          )}
-          <p style={{ position: "absolute", right: 16, top: 8, margin: 0, fontSize: 11, color: "#8b96a8" }}>Example data. Needs a telecom partner.</p>
-        </div>
-      )}
+          </div>
+        )}
 
-      {view.waiting && (
-        <p style={{ position: "absolute", left: 0, right: 0, bottom: "3%", margin: 0, textAlign: "center", fontSize: 16, textShadow: "0 2px 12px #000" }}>Scroll to continue ↓</p>
-      )}
+        <aside className={`fg-services${view.shot >= 0.3 && view.shot < 0.6 ? " fg-open" : ""}`} aria-label="AWS services at work">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="fg-aws" src="/aws/aws-logo.svg" alt="AWS" />
+          <ul>
+            {SERVICES.map((s) => (
+              <li key={s.name} className={view.shot >= s.from ? "fg-on" : ""}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={s.logo} alt="" width={52} height={52} />
+                <div>
+                  <p className="fg-service">{s.name}</p>
+                  <p className="fg-job">{(view.shot >= s.from && s.live && live[s.live]) || s.job}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </aside>
 
-      {mode === "ready" && (
-        <button type="button" onClick={play} style={{ position: "absolute", left: "50%", top: "42%", transform: "translate(-50%, -50%)", padding: "14px 28px", borderRadius: 999, border: 0, background: "#eef2f6", color: "#070b12", fontSize: 18, fontWeight: 600, cursor: "pointer" }}>
-          ▶ Start the drive
-        </button>
-      )}
-      {mode === "scroll" && (
-        <button type="button" onClick={play} style={{ position: "absolute", right: 16, bottom: 14, padding: "8px 16px", borderRadius: 999, border: 0, background: "rgba(238,242,246,0.9)", color: "#070b12", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-          Replay
-        </button>
-      )}
-      <p style={{ position: "absolute", left: 16, bottom: 8, margin: 0, font: "12px ui-monospace, monospace", color: "#8b96a8" }}>
-        {error || (view.shot >= 0 ? `${fps} fps` : `${Math.round(view.speed)} km/h · ${fps} fps`)}
-      </p>
-    </main>
+        {view.shot >= 0.06 && view.black < 0.5 && <p className="fg-note">Example data. Needs a telecom partner.</p>}
+
+        {view.title > 0 && (
+          <div className="fg-title" style={{ opacity: view.title }}>
+            <p className="fg-brand"><i aria-hidden="true" />SYGNAL</p>
+            <p className="fg-line">Warn the cars behind.</p>
+            <ul className="fg-built">
+              {SERVICES.map((s) => (
+                <li key={s.name}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={s.logo} alt="" width={38} height={38} />
+                  {s.name}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {view.waiting && !filming && <p className="fg-caption" style={{ bottom: "3%", fontSize: 15 }}>Scroll to continue ↓</p>}
+
+        {mode === "ready" && !view.held && (
+          <button type="button" onClick={play} className="fg-button" style={{ left: "50%", top: "30%", transform: "translate(-50%, -50%)", padding: "14px 30px", fontSize: 19 }}>
+            Start the drive
+          </button>
+        )}
+        {mode === "ready" && live.state === "signed-out" && (
+          <p className="fg-live">
+            Live mode needs a control-room sign-in. <a href="/login">Sign in</a>, then come back here.
+          </p>
+        )}
+        {mode === "ready" && live.state === "ready" && <p className="fg-live">Live mode: this run uses the real detector and sends real Telegram messages.</p>}
+        {mode === "scroll" && live.state === "failed" && <p className="fg-live">The real detector did not answer.</p>}
+        {view.ended && live.state === "found" && (
+          <a href="/dashboard" className="fg-button" style={{ left: "50%", bottom: "8%", transform: "translateX(-50%)", padding: "14px 30px", fontSize: 19, textDecoration: "none" }}>
+            Go to the control room
+          </a>
+        )}
+        {mode === "scroll" && !filming && (
+          <button type="button" onClick={play} className="fg-button" style={{ right: 18, bottom: 16, padding: "7px 16px", fontSize: 14 }}>
+            Replay
+          </button>
+        )}
+        {(error || view.held) && (
+          <p className="fg-mono" style={{ position: "absolute", left: 16, bottom: 8, fontSize: 12, color: "var(--dim)" }}>{error || `${Math.round(view.speed)} km/h, ${fps} fps`}</p>
+        )}
+      </main>
     </div>
   );
 }

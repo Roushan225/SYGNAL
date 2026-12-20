@@ -51,7 +51,7 @@ export default function HeroPhone() {
                   </div>
                   <div className="hp-note hp-note-new">
                     <span className="hp-note-icon"><i /></span>
-                    <div><p className="hp-note-top"><b>SYGNAL</b><span>now</span></p><p className="hp-note-title">Accident in fog ahead</p><p className="hp-note-body">500 m ahead. Please reduce your speed.</p></div>
+                    <div><p className="hp-note-top"><b>SYGNAL</b><span>now</span></p><p className="hp-note-title">Accident in fog ahead</p><p className="hp-note-body">300 m ahead. Please reduce your speed.</p></div>
                   </div>
                 </div>
                 <div className="hp-quick">

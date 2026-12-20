@@ -135,6 +135,13 @@ export const handler = async (event) => {
     // send only for a new alert; a test in the console can pass "send": false
     if (!duplicate && event.send !== false) delivery = await notify(alert);
   }
+  // one plain line for people watching the live log; the JSON line below stays for searching
+  if (alert) {
+    const km = alert.segmentId.replace("A1-E-", "");
+    console.log(duplicate
+      ? `REPEAT BLOCKED at km ${km} | same accident, already alerted`
+      : `ACCIDENT DETECTED at km ${km} | ${alert.vehiclesStopped} vehicles stopped | saved as ${alert.alertId}`);
+  }
   console.log(JSON.stringify({ readings: event.readings.length, alert: alert?.segmentId ?? null, duplicate,
     authority: delivery?.authority.status, drivers: delivery?.drivers.status }));
   return { alert, duplicate, delivery };

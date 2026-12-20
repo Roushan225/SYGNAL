@@ -1,10 +1,12 @@
 "use client";
 
+import "./night.css";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CorridorVectorMap from "@/components/ahead/CorridorVectorMap";
 import DriverLiveMap from "@/components/ahead/DriverLiveMap";
 import SystemTracePanel from "@/components/ahead/SystemTracePanel";
+import { useRoadAccident } from "@/components/ahead/useRoadAccident";
 import type {
   MapRouteResult,
   MapSearchResult,
@@ -27,6 +29,8 @@ import type {
   SystemTraceEvent,
   Zone,
 } from "@/lib/ahead/types";
+
+const NO_ROUTES: MapRouteResult[] = [];
 
 interface DriverNavigationClientProps {
   publishedWarnings: DriverWarningSummary[];
@@ -1299,12 +1303,22 @@ export default function DriverNavigationClient({
     [locationMode]
   );
 
+  // an accident from the detector takes over the map, unless a simulation is running or real GPS is on
+  const accident = useRoadAccident(
+    locationMode === "simulation" && activeRun?.status !== "running" && activeRun?.status !== "paused"
+  );
+  useEffect(() => {
+    if (!voiceEnabled || !accident || announcedIdsRef.current.has(accident.warning.warningId)) return;
+    announcedIdsRef.current.add(accident.warning.warningId);
+    speakText(`${accident.warning.headline}. ${accident.warning.recommendedAction}`);
+  }, [voiceEnabled, accident]);
+
   const activeWarnings = useMemo(
     () =>
-      warnings
+      (accident ? (accident.cleared ? [] : [accident.warning]) : warnings)
         .filter((w) => w.status === "published")
         .sort((a, b) => (a.distanceAheadMeters ?? 999999) - (b.distanceAheadMeters ?? 999999)),
-    [warnings]
+    [accident, warnings]
   );
   const pastWarnings = useMemo(
     () => warnings.filter((w) => w.status === "expired" || w.status === "resolved"),
@@ -1313,7 +1327,7 @@ export default function DriverNavigationClient({
   const filteredHazards = useMemo(() => hazards.filter((h) => Boolean(h.rejectionReason)), [hazards]);
 
   // Auto-load safe pull-over stops whenever a live weather alert OR sim fog/cluster warning is active
-  const shouldSuggestSafeStops = Boolean(
+  const shouldSuggestSafeStops = !accident && Boolean(
     activeWeatherAlert ||
       activeWarnings.some((w) =>
         ["fog_advisory", "possible_queue", "potential_cluster", "confirmed_incident"].includes(
@@ -1345,7 +1359,7 @@ export default function DriverNavigationClient({
       : null;
 
   return (
-    <div className="min-h-screen bg-[#f7f5f1] text-[#15120f] flex flex-col">
+    <div className="night min-h-screen bg-[#f7f5f1] text-[#15120f] flex flex-col">
       {/* Editorial Top Bar — exact match to SYGNAL Hero */}
       <header className="sticky top-0 z-30 border-b border-[#15120f]/10 bg-[#f7f5f1]/95 backdrop-blur px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -1437,14 +1451,14 @@ export default function DriverNavigationClient({
                 zones={initialZones}
                 segments={initialSegments}
                 cameras={initialCameras}
-                hazards={hazards}
-                warnings={warnings}
-                routePath={displayedRoutePath}
-                alternateRoutes={alternateRoutes}
-                safeStops={showSafeStopsPanel ? safeStopsData?.stops ?? [] : []}
-                weatherChip={liveWeather?.worstCheckpoint ?? null}
-                vehiclePosition={vehiclePos}
-                vehicleHeadingDeg={vehicleHeading}
+                hazards={accident ? (accident.cleared ? [] : [accident.hazard]) : hazards}
+                warnings={accident ? (accident.cleared ? [] : [accident.warning]) : warnings}
+                routePath={accident?.path ?? displayedRoutePath}
+                alternateRoutes={accident ? NO_ROUTES : alternateRoutes}
+                safeStops={accident ? accident.stops : showSafeStopsPanel ? safeStopsData?.stops ?? [] : []}
+                weatherChip={accident ? null : liveWeather?.worstCheckpoint ?? null}
+                vehiclePosition={accident?.vehicle ?? vehiclePos}
+                vehicleHeadingDeg={accident?.headingDeg ?? vehicleHeading}
                 vehicleLabel={
                   activeRun
                     ? `${activeRun.currentSegmentId ?? "NH-XX"} · ${activeRun.currentDirection ?? "SB"}`
@@ -1453,8 +1467,8 @@ export default function DriverNavigationClient({
                     : undefined
                 }
                 gpsAccuracyMeters={liveGpsAccuracy}
-                origin={displayedRoutePath[0] ?? null}
-                destination={destCoord}
+                origin={accident?.path[0] ?? displayedRoutePath[0] ?? null}
+                destination={accident ? null : destCoord}
                 destinationLabel={destLabel}
                 isSimulated={isSimulated}
                 isNavigating={isNavigating || isRunning}
@@ -1469,17 +1483,17 @@ export default function DriverNavigationClient({
                   zones={initialZones}
                   segments={initialSegments}
                   cameras={initialCameras}
-                  hazards={hazards}
-                  warnings={warnings}
-                  routePath={displayedRoutePath}
-                  vehiclePosition={vehiclePos}
-                  vehicleHeadingDeg={vehicleHeading}
+                  hazards={accident ? (accident.cleared ? [] : [accident.hazard]) : hazards}
+                  warnings={accident ? (accident.cleared ? [] : [accident.warning]) : warnings}
+                  routePath={accident?.path ?? displayedRoutePath}
+                  vehiclePosition={accident?.vehicle ?? vehiclePos}
+                  vehicleHeadingDeg={accident?.headingDeg ?? vehicleHeading}
                   vehicleLabel={
                     activeRun
                       ? `${activeRun.currentSegmentId ?? "NH-XX"} · ${activeRun.currentDirection ?? "SB"}`
                       : undefined
                   }
-                  destination={destCoord}
+                  destination={accident ? null : destCoord}
                   destinationLabel={destLabel}
                   isSimulated={isSimulated}
                   editorialTheme
@@ -1496,7 +1510,21 @@ export default function DriverNavigationClient({
             )}
 
             {/* Floating Google-Maps-Style Turn-by-Turn Navigation Banner */}
-            {showNavBanner && (
+            {accident && (
+              <div role="alert" className="pointer-events-none absolute top-14 left-3 z-[460] max-w-[min(24rem,calc(100%-6.5rem))] rounded-2xl border border-white/10 bg-[#15120f] p-4 text-white shadow-[0_18px_40px_rgba(21,18,15,0.3)]">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#ff5954]">
+                  {accident.cleared ? "Road clear" : accident.stopped ? "Stopped safely" : `Accident ${formatDistance(accident.distanceM)} ahead`}
+                </p>
+                <p className="mt-1 text-base font-bold leading-snug">
+                  {accident.cleared ? "You can drive on." : accident.stopped ? accident.stoppedAt : accident.warning.recommendedAction}
+                </p>
+                <p className="mt-1 text-xs text-white/75">
+                  {accident.cleared ? "The control room has marked the road cleared." : accident.warning.message}
+                </p>
+                {accident.patrol && <p className="mt-1 text-xs font-bold text-[#ff8b86]">A patrol is on the way.</p>}
+              </div>
+            )}
+            {!accident && showNavBanner && (
               <div className="pointer-events-none absolute top-14 left-3 z-[460] max-w-[min(22rem,calc(100%-6.5rem))] rounded-2xl bg-[#15120f] p-3.5 text-[#f7f5f1] shadow-[0_18px_40px_rgba(21,18,15,0.3)] border border-white/10">
                 <div className="flex items-start gap-3">
                   <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e10600] text-white">
@@ -1615,7 +1643,7 @@ export default function DriverNavigationClient({
             )}
 
             {/* Floating Simulation Control Pill */}
-            <div className="absolute bottom-16 sm:bottom-8 right-3 z-[460] flex flex-wrap items-center gap-2 rounded-full border border-[#15120f]/15 bg-white/95 px-3 py-2 shadow-[0_14px_34px_rgba(21,18,15,0.16)] backdrop-blur">
+            <div hidden={Boolean(accident)} className="[&[hidden]]:hidden absolute bottom-16 sm:bottom-8 right-3 z-[460] flex flex-wrap items-center gap-2 rounded-full border border-[#15120f]/15 bg-white/95 px-3 py-2 shadow-[0_14px_34px_rgba(21,18,15,0.16)] backdrop-blur">
               <select
                 aria-label="Simulation scenario"
                 value={selectedScenarioId}
@@ -1976,7 +2004,7 @@ export default function DriverNavigationClient({
             )}
 
             {/* Live Route Weather Card (Open-Meteo — free, no API key) */}
-            {(liveWeather || weatherLoading || weatherError) && (
+            {!accident && (liveWeather || weatherLoading || weatherError) && (
               <section
                 aria-label="Live route weather"
                 className={`rounded-2xl border p-4 space-y-2.5 shadow-[0_6px_20px_rgba(21,18,15,0.04)] ${
@@ -2093,7 +2121,7 @@ export default function DriverNavigationClient({
                   Active Hazards Ahead ({activeWarnings.length + (showWeatherBanner ? 1 : 0)})
                 </h2>
                 <span className="text-[10px] font-mono text-[#6b645c]">
-                  {formatClockTime(lastAnalyzedAt)}
+                  {formatClockTime(accident?.hazard.lastObservedAt ?? lastAnalyzedAt)}
                 </span>
               </div>
 
@@ -2213,7 +2241,7 @@ export default function DriverNavigationClient({
                         {!w.acknowledgedAt ? (
                           <button
                             type="button"
-                            onClick={() => void handleAcknowledge(w.warningId)}
+                            onClick={() => (accident ? accident.acknowledge() : void handleAcknowledge(w.warningId))}
                             className="rounded-full bg-[#15120f] px-3 py-1 text-[10px] font-bold text-white transition hover:bg-[#e10600]"
                           >
                             Acknowledge
@@ -2229,7 +2257,7 @@ export default function DriverNavigationClient({
             </section>
 
             {/* Delivered & Passed Warnings */}
-            {pastWarnings.length > 0 && (
+            {!accident && pastWarnings.length > 0 && (
               <section className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-2.5 shadow-[0_6px_20px_rgba(21,18,15,0.04)]">
                 <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#6b645c]">
                   Delivered &amp; Passed ({pastWarnings.length})
@@ -2257,7 +2285,7 @@ export default function DriverNavigationClient({
             )}
 
             {/* Filtered Out Opposite-Carriageway Hazards */}
-            {filteredHazards.length > 0 && (
+            {!accident && filteredHazards.length > 0 && (
               <section className="rounded-2xl border border-[#15120f]/15 bg-white p-4 space-y-2.5 shadow-[0_6px_20px_rgba(21,18,15,0.04)]">
                 <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#6b645c]">
                   Direction-Filtered ({filteredHazards.length})

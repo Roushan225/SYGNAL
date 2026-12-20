@@ -174,7 +174,7 @@ export default function AccidentDemo() {
           )}
           {cars.map((c) => (
             <div key={c.id} className="absolute top-10 -ml-3 transition-all duration-1000 ease-linear" style={{ left: x(c.km) }}>
-              <div className={`h-6 w-6 rounded-md ${c.speed < 10 ? "bg-[#e10600]" : c.speed < 60 ? "bg-amber-400" : "bg-white"}`} />
+              <div className={`h-6 w-6 rounded-md ${c.speed < 10 ? "bg-[#e10600]" : c.speed < 60 ? "bg-amber-400" : "bg-[#f6ecdc]"}`} />
               <p className="mt-1 text-center text-[10px] text-white/70">{c.speed}</p>
             </div>
           ))}

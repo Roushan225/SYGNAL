@@ -7,7 +7,7 @@
  */
 import crypto from "node:crypto";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
-import { fromIni } from "@aws-sdk/credential-providers";
+import { detectorCredentials } from "./detector-credentials";
 
 export interface VehicleReading {
   vehicleId: string;
@@ -35,6 +35,8 @@ export interface AccidentAlert {
   detectedAt: number;
   /** Where detection ran: AWS Lambda, or this server when Lambda is off or unreachable. */
   detectedOn: "lambda" | "app";
+  /** The same stretch was already alerted less than a minute ago. */
+  repeat?: boolean;
   authority: Delivery;
   drivers: Delivery;
 }
@@ -97,19 +99,47 @@ async function send(url: string | undefined, detail: object): Promise<Delivery> 
   }
 }
 
+type Warned = Pick<AccidentAlert, "alertId" | "segmentId" | "warningDistanceM" | "vehiclesStopped" | "messageEn" | "messageHi">;
+
+/** What the n8n workflows turn into a Telegram message. */
+function webhookDetail(alert: Warned) {
+  return {
+    alert_id: alert.alertId,
+    level: "CRITICAL",
+    segment_id: alert.segmentId,
+    warning_distance_m: alert.warningDistanceM,
+    confidence: 0.85,
+    vehicles_stopped: alert.vehiclesStopped,
+    message_en: alert.messageEn,
+    message_hi: alert.messageHi,
+    by: "automatic (no operator approval)",
+    simulated: true,
+  };
+}
+
+/** The control room's alert on Telegram, through n8n. */
+export function warnAuthority(alert: Warned): Promise<Delivery> {
+  return send(process.env.N8N_AUTHORITY_WEBHOOK_URL, { ...webhookDetail(alert), audience: "highway_authority" });
+}
+
+/** The driver's warning on Telegram, through n8n. */
+export function warnDriver(alert: Warned): Promise<Delivery> {
+  return send(process.env.N8N_DRIVER_WEBHOOK_URL, { ...webhookDetail(alert), audience: "drivers" });
+}
+
 type LambdaAlert = Omit<AccidentAlert, "detectedAt" | "detectedOn" | "authority" | "drivers" | "alertId"> & {
   alertId: string | null;
 };
 
 /** The Lambda keeps no memory of its own, so it gets the last few seconds of readings each time. */
-async function askLambda(name: string, readings: VehicleReading[]): Promise<AccidentAlert | null> {
+async function askLambda(name: string, readings: VehicleReading[], notify: boolean): Promise<AccidentAlert | null> {
   const client = new LambdaClient({
     region: process.env.AHEAD_DETECTOR_REGION ?? "ap-south-1",
-    // a named profile, so the team's AWS keys in the env file are not used for this account
-    credentials: fromIni({ profile: process.env.AHEAD_DETECTOR_PROFILE ?? "sygnal" }),
+    // not the team's AWS keys in the env file, which belong to another account
+    credentials: detectorCredentials(),
   });
   const res = await client.send(
-    new InvokeCommand({ FunctionName: name, Payload: Buffer.from(JSON.stringify({ readings })) }),
+    new InvokeCommand({ FunctionName: name, Payload: Buffer.from(JSON.stringify({ readings, send: notify })) }),
     { abortSignal: AbortSignal.timeout(16_000) }
   );
   if (res.FunctionError) throw new Error(`Lambda error: ${res.FunctionError}`);
@@ -118,19 +148,22 @@ async function askLambda(name: string, readings: VehicleReading[]): Promise<Acci
     delivery: { authority: Delivery; drivers: Delivery } | null;
   };
   if (!out.alert) return null;
-  const skipped: Delivery = { status: "sent", detail: "Already sent less than a minute ago" };
+  const skipped: Delivery = notify
+    ? { status: "sent", detail: "Already sent less than a minute ago" }
+    : { status: "not_configured", detail: "Messages are off for this run" };
   return {
     ...out.alert,
     alertId: out.alert.alertId ?? `acc-repeat-${crypto.randomUUID().slice(0, 8)}`,
     detectedAt: Date.now(),
     detectedOn: "lambda",
+    repeat: out.alert.alertId === null,
     authority: out.delivery?.authority ?? skipped,
     drivers: out.delivery?.drivers ?? skipped,
   };
 }
 
-/** Returns the alert only when these readings newly raise one. */
-export async function ingestReadings(readings: VehicleReading[]): Promise<AccidentAlert | null> {
+/** Returns the alert only when these readings newly raise one. `notify: false` detects without messaging anyone. */
+export async function ingestReadings(readings: VehicleReading[], notify = true): Promise<AccidentAlert | null> {
   const s = state();
   const latest = Math.max(...readings.map((r) => r.observedAt));
   s.recent = [...s.recent, ...readings].filter((r) => latest - r.observedAt <= FAST_MEMORY_MS).slice(-500);
@@ -141,7 +174,7 @@ export async function ingestReadings(readings: VehicleReading[]): Promise<Accide
     const lambdaName = process.env.AHEAD_DETECTOR_FUNCTION?.trim();
     if (lambdaName) {
       try {
-        const alert = await askLambda(lambdaName, s.recent);
+        const alert = await askLambda(lambdaName, s.recent, notify);
         // ignore the answer if Reset was pressed while waiting
         if (!alert || state() !== s) return null;
         s.alert = alert;
@@ -150,13 +183,13 @@ export async function ingestReadings(readings: VehicleReading[]): Promise<Accide
         console.error("Lambda detector unavailable, detecting here:", err instanceof Error ? err.message : err);
       }
     }
-    return await detectHere(s.recent);
+    return await detectHere(s.recent, notify);
   } finally {
     s.busy = false;
   }
 }
 
-async function detectHere(readings: VehicleReading[]): Promise<AccidentAlert | null> {
+async function detectHere(readings: VehicleReading[], notify: boolean): Promise<AccidentAlert | null> {
   const s = state();
   for (const r of readings) {
     const track = s.tracks.get(r.vehicleId) ?? { km: r.km, lastFastAt: 0, stoppedAt: null };
@@ -201,19 +234,12 @@ async function detectHere(readings: VehicleReading[]): Promise<AccidentAlert | n
     drivers: { status: "not_configured", detail: "Sending" },
   };
   s.alert = alert; // set before awaiting so a second batch cannot raise a duplicate
+  if (!notify) {
+    alert.authority = alert.drivers = { status: "not_configured", detail: "Messages are off for this run" };
+    return alert;
+  }
 
-  const detail = {
-    alert_id: alert.alertId,
-    level: "CRITICAL",
-    segment_id: alert.segmentId,
-    warning_distance_m: alert.warningDistanceM,
-    confidence: 0.85,
-    vehicles_stopped: alert.vehiclesStopped,
-    message_en: alert.messageEn,
-    message_hi: alert.messageHi,
-    by: "automatic (no operator approval)",
-    simulated: true,
-  };
+  const detail = webhookDetail(alert);
   [alert.authority, alert.drivers] = await Promise.all([
     send(process.env.N8N_AUTHORITY_WEBHOOK_URL, { ...detail, audience: "highway_authority" }),
     send(process.env.N8N_DRIVER_WEBHOOK_URL, { ...detail, audience: "drivers" }),

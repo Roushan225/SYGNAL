@@ -97,7 +97,7 @@ export interface OperationalAlert {
   cameraIds: string[];
   title: string;
   severity: "high" | "medium" | "low";
-  status: "new" | "pending_verification" | "confirmed" | "escalated";
+  status: "new" | "pending_verification" | "confirmed" | "escalated" | "patrol_sent" | "cleared";
   lat: number;
   lng: number;
   summary: string;

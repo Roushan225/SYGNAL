@@ -1,4 +1,4 @@
-import { ALERT, IMPACT, TOWER, type Frame } from "./story";
+import { ALERT, BRAKE, IMPACT, RING, TOWER, type Frame } from "./story";
 
 export type Sound = { update: (from: number, to: number, f: Frame) => void; close: () => void };
 
@@ -34,7 +34,23 @@ export function createSound(): Sound {
   };
 
   const voices = ["english", "hindi"].map((name) => new Audio(`/voice/${name}.mp3`));
-  const stopVoices = () => voices.forEach((v) => v.pause());
+  let answer = 0;
+  const stopVoices = () => {
+    window.clearTimeout(answer);
+    voices.forEach((v) => v.pause());
+  };
+  const tone = (when: number, length: number, freq: number) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const at = ctx.currentTime + when;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(0.16, at + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + length);
+  };
   const [english, hindi] = voices;
   english.onended = () => void hindi.play().catch(() => {});
 
@@ -45,18 +61,23 @@ export function createSound(): Sound {
       if (to < ALERT) stopVoices();
       if (to < from || to - from > 3) return;
       engine.frequency.setTargetAtTime(38 + f.speed * 0.75, ctx.currentTime, 0.1);
-      engineGain.gain.setTargetAtTime(f.black > 0.9 || f.shot >= 0 ? 0 : 0.05 + f.speed * 0.001, ctx.currentTime, 0.08);
-      if (crossed(3.7)) burst(0, 1.55, "bandpass", 1900, 0.5, 14); // tyres
+      engineGain.gain.setTargetAtTime(f.black > 0.9 || f.shot >= 0 || f.crack > 0 ? 0 : 0.05 + f.speed * 0.001, ctx.currentTime, 0.08);
+      if (crossed(BRAKE)) burst(0, IMPACT - BRAKE, "bandpass", 1900, 0.5, 14); // tyres
       if (crossed(IMPACT)) {
         burst(0, 0.9, "lowpass", 320, 1);
         burst(0.02, 0.6, "highpass", 3200, 0.55); // glass
       }
       if (crossed(TOWER + 1.2)) for (const delay of [0, 0.4, 0.8]) burst(delay, 0.2, "bandpass", 1250, 0.35, 30); // signal
       if (crossed(ALERT)) {
-        for (const delay of [0, 0.35]) burst(delay, 0.25, "bandpass", 170, 1, 6); // phone buzz
+        // the phone rings and buzzes, then the voice speaks
+        for (const delay of [0, 0.6, 1.2]) {
+          burst(delay, 0.4, "bandpass", 170, 1, 6);
+          tone(delay, 0.18, 988);
+          tone(delay + 0.16, 0.26, 1319);
+        }
         english.currentTime = 0;
         hindi.currentTime = 0;
-        void english.play().catch(() => {});
+        answer = window.setTimeout(() => void english.play().catch(() => {}), RING * 1000);
       }
     },
     close() {

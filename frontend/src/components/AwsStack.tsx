@@ -5,12 +5,12 @@ import "./aws.css";
 
 const NODES = [
   { key: "src", name: "Phones in the cars", job: "Share their position, and get the alert back", logo: "" },
-  { key: "iot", name: "AWS IoT Core", job: "Receives readings from many cars, securely", logo: "/aws/iot-core.svg" },
-  { key: "kin", name: "Amazon Kinesis", job: "Holds the continuous flow of readings", logo: "/aws/kinesis.svg" },
+  { key: "iot", name: "AWS IoT Core", job: "Receives readings from many cars, securely", logo: "/aws/iot-core.svg", planned: true },
+  { key: "kin", name: "Amazon Kinesis", job: "Holds the continuous flow of readings", logo: "/aws/kinesis.svg", planned: true },
   { key: "lam", name: "AWS Lambda", job: "Runs the detection rules on every batch", logo: "/aws/lambda.svg" },
   { key: "ddb", name: "Amazon DynamoDB", job: "Remembers the state of every road piece", logo: "/aws/dynamodb.svg" },
-  { key: "evb", name: "Amazon EventBridge", job: "Announces danger confirmed or cleared", logo: "/aws/eventbridge.svg" },
-  { key: "loc", name: "Amazon Location Service", job: "Finds the cars entering the warning zone", logo: "/aws/location.svg" },
+  { key: "evb", name: "Amazon EventBridge", job: "Announces danger confirmed or cleared", logo: "/aws/eventbridge.svg", planned: true },
+  { key: "loc", name: "Amazon Location Service", job: "Finds the cars entering the warning zone", logo: "/aws/location.svg", planned: true },
   { key: "pol", name: "Amazon Polly", job: "Speaks the alert in Hindi or English", logo: "/aws/polly.svg" },
 ];
 
@@ -56,7 +56,7 @@ export default function AwsStack() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="aw-logo" src="/aws/aws-logo.svg" alt="AWS" />
           <p className="aw-lede">
-          Seven services, one job each. Readings flow left to right across the top, then the decision and the warning flow back along the bottom.
+          Lambda, DynamoDB and Polly run today. The services marked planned complete the pipeline: readings flow left to right across the top, then the warning flows back along the bottom.
           </p>
         </div>
       </div>
@@ -81,6 +81,7 @@ export default function AwsStack() {
               )}
             </span>
             <span className="aw-name">{n.name}</span>
+            {"planned" in n && <span className="aw-planned">Planned</span>}
             <span className="aw-job">{n.job}</span>
           </li>
         ))}

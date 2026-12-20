@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import DriverNavigationClient from "@/components/ahead/DriverNavigationClient";
 import {
@@ -8,6 +9,7 @@ import {
 } from "@/lib/ahead/repository";
 
 async function DriverContent() {
+  await connection(); // live data, so never built ahead of time
   const [publishedWarnings, zones, segments, cameras] = await Promise.all([
     getPublishedDriverWarnings().catch(() => []),
     getAllZones().catch(() => []),

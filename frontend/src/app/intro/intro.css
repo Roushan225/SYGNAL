@@ -4,11 +4,21 @@
 .in-name path { fill: none; stroke: #e10600; stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: in-draw 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
 .in-dot { position: absolute; left: -5.5%; top: 42%; width: 3.2%; aspect-ratio: 1; border-radius: 50%; background: #e10600; opacity: 0; animation: in-pop 0.5s 0.1s ease-out forwards, in-ping 2.4s 3s ease-out infinite; }
 .in p { margin: 0; }
-.in-line, .in-hello, .in-team li, .in-event { opacity: 0; animation: in-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
-.in-line { margin-top: 3.5vmin !important; font-size: clamp(18px, 3.4vmin, 40px); animation-delay: 2.9s; }
-.in-hello { margin-top: 7vmin !important; font-family: var(--font-display), Georgia, serif; font-size: clamp(30px, 6.6vmin, 76px); line-height: 1.1; animation-delay: 3.6s; }
-.in-team { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vmin 4vmin; margin: 3vmin 0 0; padding: 0; list-style: none; font-size: clamp(15px, 2.6vmin, 30px); font-weight: 500; }
-.in-event { margin-top: 6vmin !important; font-size: clamp(13px, 2vmin, 22px); color: #6b645c; animation-delay: 5.2s; }
+.in-line, .in-hello span, .in-team li, .in-event { opacity: 0; animation: in-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.in-line { margin-top: 2.5vmin !important; font-size: clamp(18px, 3.4vmin, 40px); animation-delay: 2.9s; }
+.in-aws { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1vmin 3vmin; margin-top: 5.5vmin; }
+.in-aws img { height: clamp(34px, 7vmin, 80px); opacity: 0; animation: in-logo 0.8s 3.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.in-hello { font-family: var(--font-display), Georgia, serif; font-size: clamp(30px, 6.6vmin, 76px); line-height: 1.1; }
+.in-hello span { display: inline-block; margin: 0 0.12em; }
+.in-orange { color: #e88a00; }
+.in-team { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2vmin; width: min(92vw, 150vmin); margin: 5vmin 0 0; padding: 0; list-style: none; }
+.in-team li { display: flex; flex-direction: column; gap: 0.6vmin; padding: 2.2vmin 1.2vmin; border-top: 0.6vmin solid #e10600; background: #f6f3ee; }
+.in-team li.in-onaws { border-top-color: #ff9900; background: #fff4e0; }
+.in-team strong { font-size: clamp(15px, 2.7vmin, 32px); line-height: 1.2; }
+.in-team span { font-size: clamp(12px, 2vmin, 23px); color: #4a443c; }
+@media (max-width: 700px) { .in-team { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.in-event { margin-top: 5vmin !important; font-size: clamp(13px, 2vmin, 22px); color: #6b645c; animation-delay: 5.3s; }
+@keyframes in-logo { from { opacity: 0; transform: scale(0.4) rotate(-8deg); } to { opacity: 1; transform: none; } }
 @keyframes in-draw { from { opacity: 1; stroke-dashoffset: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
 @keyframes in-rise { from { opacity: 0; transform: translateY(1.6vmin); } to { opacity: 1; transform: none; } }
 @keyframes in-pop { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }

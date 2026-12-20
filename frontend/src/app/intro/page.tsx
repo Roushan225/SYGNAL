@@ -43,11 +43,22 @@ export default function IntroPage() {
         <span className="in-dot" aria-hidden="true" />
       </h1>
       <p className="in-line">Warn the cars behind.</p>
-      <p className="in-hello">Hello, AWS team.</p>
+      <div className="in-aws">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/aws/aws-logo.svg" alt="AWS" />
+        <p className="in-hello">
+          {["Hello,", "AWS", "team."].map((word, i) => (
+            <span key={word} className={word === "AWS" ? "in-orange" : undefined} style={{ animationDelay: `${3.5 + i * 0.18}s` }}>
+              {word}
+            </span>
+          ))}
+        </p>
+      </div>
       <ul className="in-team">
         {TEAM_MEMBERS.map((m, i) => (
-          <li key={m.name} style={{ animationDelay: `${4.3 + i * 0.18}s` }}>
-            {m.name}
+          <li key={m.name} className={m.role.includes("AWS") ? "in-onaws" : undefined} style={{ animationDelay: `${4.2 + i * 0.2}s` }}>
+            <strong>{m.name}</strong>
+            <span>{m.role}</span>
           </li>
         ))}
       </ul>

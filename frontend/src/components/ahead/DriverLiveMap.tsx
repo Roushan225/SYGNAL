@@ -268,7 +268,7 @@ export default function DriverLiveMap({
 
   const [mapReady, setMapReady] = useState(false);
   const [mapZoom, setMapZoom] = useState(11);
-  const [tileStyle, setTileStyle] = useState<TileStyle>("dark");
+  const [tileStyle, setTileStyle] = useState<TileStyle>("sat");
   const [showCorridorOverlay, setShowCorridorOverlay] = useState(true);
   const [showOpposite, setShowOpposite] = useState(true);
   const [showLegend, setShowLegend] = useState(false);
@@ -360,11 +360,17 @@ export default function DriverLiveMap({
 
       L.control.scale({ position: "bottomleft", imperial: false, maxWidth: 110 }).addTo(map);
 
-      const cfg = TILE_CONFIG.osm;
+      const cfg = TILE_CONFIG.sat;
       tileLayerRef.current = L.tileLayer(cfg.url, {
         attribution: cfg.attribution,
         maxZoom: cfg.maxZoom ?? 19,
       }).addTo(map);
+      if (cfg.labelUrl) {
+        labelLayerRef.current = L.tileLayer(cfg.labelUrl, {
+          maxZoom: cfg.maxZoom ?? 19,
+          opacity: 0.9,
+        }).addTo(map);
+      }
 
       staticLayerRef.current = L.layerGroup().addTo(map);
       routeLayerRef.current = L.layerGroup().addTo(map);
@@ -746,23 +752,19 @@ export default function DriverLiveMap({
     if (!mapReady || !layer || !L) return;
 
     layer.clearLayers();
-    const isDark = tileStyle === "dark" || tileStyle === "sat";
+    void tileStyle;
     for (const stop of safeStops) {
       const st = safeStopStyle(stop.category);
       const km = shortDist(stop.distanceMeters);
-      const showLabel = mapZoom >= 12;
+      const showLabel = mapZoom >= 13;
 
       const icon = L.divIcon({
         className: "sygnal-safe-stop-pin",
-        html: `<div style="display:inline-flex;align-items:center;gap:4px;transform:translate(-12px,-12px);white-space:nowrap;">
-          <div style="width:24px;height:24px;border-radius:7px;background:${st.color};border:2px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.35);color:#ffffff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${st.glyph}</div>
+        html: `<div style="display:inline-flex;align-items:center;gap:4px;transform:translate(-10px,-10px);white-space:nowrap;">
+          <div style="width:20px;height:20px;border-radius:5px;background:#0e0e12;border:1.5px solid ${st.color};box-shadow:0 2px 8px rgba(0,0,0,0.55);color:#ffffff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${st.glyph}</div>
           ${
             showLabel
-              ? `<span style="padding:1.5px 6px;border-radius:6px;background:${
-                  isDark ? "rgba(21,18,15,0.9)" : "rgba(255,255,255,0.94)"
-                };border:1px solid rgba(21,18,15,0.18);font-size:9px;font-weight:700;color:${
-                  isDark ? "#f7f5f1" : "#15120f"
-                };box-shadow:0 1px 4px rgba(0,0,0,0.15);">${escapeHtml(st.label)} · ${km}</span>`
+              ? `<span style="padding:1.5px 5px;border-radius:4px;background:rgba(9,9,12,0.9);border:1px solid rgba(255,255,255,0.16);font-size:9px;font-weight:600;color:#f4f4f5;box-shadow:0 1px 4px rgba(0,0,0,0.35);">${escapeHtml(st.label)} · ${km}</span>`
               : ""
           }
         </div>`,
@@ -814,28 +816,41 @@ export default function DriverLiveMap({
       }
 
       const distM = warningDistBySegment.get(`${h.segmentId}:${h.hazardCategory}`);
+      const laneCode = h.direction.toLowerCase().startsWith("north")
+        ? "NB"
+        : h.direction.toLowerCase().startsWith("south")
+        ? "SB"
+        : h.direction.slice(0, 2).toUpperCase();
       const badgeText = rejected
-        ? `IGNORED · ${h.direction.slice(0, 2).toUpperCase()}`
+        ? `FILTERED · ${laneCode}`
         : `${hazardShortLabel(h.hazardCategory)}${distM ? ` · ${shortDist(distM)}` : ""}`;
 
       const pulse = rejected
         ? ""
         : `<span style="position:absolute;inset:-6px;border-radius:9999px;border:2px solid ${bg};opacity:0.55;animation:sygnal-pulse 1.8s ease-out infinite;"></span>`;
-      const icon = L.divIcon({
-        className: "sygnal-hazard-pin",
-        html: `<div style="display:inline-flex;align-items:center;gap:5px;transform:translate(-14px,-14px);white-space:nowrap;">
-          <div style="position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-            ${pulse}
-            <div style="position:relative;width:26px;height:26px;border-radius:9999px;background:${bg};border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.35);color:#fff;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;">${hazardGlyph(
+      const pinHtml = rejected
+        ? `<div style="display:inline-flex;align-items:center;gap:5px;transform:translate(calc(-100% + 12px),-12px);white-space:nowrap;">
+            <span style="padding:2px 7px;border-radius:4px;background:rgba(14,14,18,0.9);border:1px dashed rgba(255,255,255,0.28);color:#a1a1aa;font-size:9px;font-weight:700;letter-spacing:0.05em;box-shadow:0 2px 6px rgba(0,0,0,0.45);">${escapeHtml(
+              badgeText
+            )}</span>
+            <div style="width:22px;height:22px;border-radius:9999px;background:#27272a;border:1.5px solid #a1a1aa;color:#e4e4e7;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${hazardGlyph(
               h.hazardCategory
             )}</div>
-          </div>
-          <span style="padding:2px 7px;border-radius:999px;background:${
-            rejected ? "rgba(21,18,15,0.72)" : bg
-          };color:#fff;font-size:9px;font-weight:800;letter-spacing:0.04em;box-shadow:0 2px 6px rgba(0,0,0,0.28);">${escapeHtml(
-            badgeText
-          )}</span>
-        </div>`,
+          </div>`
+        : `<div style="display:inline-flex;align-items:center;gap:5px;transform:translate(-14px,-14px);white-space:nowrap;">
+            <div style="position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              ${pulse}
+              <div style="position:relative;width:26px;height:26px;border-radius:9999px;background:${bg};border:2px solid #fff;box-shadow:0 3px 12px rgba(0,0,0,0.5);color:#fff;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;">${hazardGlyph(
+                h.hazardCategory
+              )}</div>
+            </div>
+            <span style="padding:2px 7px;border-radius:4px;background:${bg};color:#fff;font-size:9px;font-weight:800;letter-spacing:0.05em;box-shadow:0 2px 8px rgba(0,0,0,0.45);">${escapeHtml(
+              badgeText
+            )}</span>
+          </div>`;
+      const icon = L.divIcon({
+        className: "sygnal-hazard-pin",
+        html: pinHtml,
         iconSize: [0, 0],
         iconAnchor: [0, 0],
       });
@@ -969,7 +984,7 @@ export default function DriverLiveMap({
   }
 
   return (
-    <div className="relative flex flex-col flex-1 min-h-[520px] h-full rounded-2xl border border-[#15120f]/15 bg-white overflow-hidden shadow-[0_12px_36px_rgba(21,18,15,0.08)]">
+    <div className="sygnal-map-shell relative flex flex-col flex-1 min-h-[520px] h-full rounded-2xl border border-[#15120f]/15 bg-white overflow-hidden shadow-[0_12px_36px_rgba(21,18,15,0.08)]">
       <style>{`
         @keyframes sygnal-pulse {
           0% { transform: scale(0.95); opacity: 0.85; }
@@ -997,7 +1012,7 @@ export default function DriverLiveMap({
       `}</style>
 
       {/* Top Editorial Toolbar */}
-      <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-[#15120f]/10 bg-[#f7f5f1] px-3 py-2 text-[11px]">
+      <div className="sygnal-map-toolbar z-20 flex flex-wrap items-center justify-between gap-2 border-b border-[#15120f]/10 bg-[#f7f5f1] px-3 py-2 text-[11px]">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#15120f]">
             <span className="h-2 w-2 rounded-full bg-[#e10600]" />
@@ -1092,7 +1107,7 @@ export default function DriverLiveMap({
         )}
 
         {/* Right-side floating controls + Live Weather pill */}
-        <div className="absolute right-3 top-3 z-[450] flex flex-col items-end gap-1.5">
+        <div className="sygnal-map-controls absolute right-3 top-3 z-[450] flex flex-col items-end gap-1.5">
           {weatherChip && (
             <div
               className={`rounded-full border px-3 py-1 text-[10px] font-bold shadow-md backdrop-blur ${
@@ -1162,7 +1177,7 @@ export default function DriverLiveMap({
 
         {/* Toggleable Map Legend Card */}
         {showLegend && (
-          <div className="absolute left-3 bottom-12 z-[455] rounded-xl border border-[#15120f]/15 bg-white/95 p-3 text-[10px] text-[#15120f] shadow-lg backdrop-blur space-y-1.5 min-w-[180px]">
+          <div className="sygnal-legend-card absolute left-3 bottom-12 z-[455] rounded-xl border border-[#15120f]/15 bg-white/95 p-3 text-[10px] text-[#15120f] shadow-lg backdrop-blur space-y-1.5 min-w-[180px]">
             <p className="font-bold uppercase tracking-wider text-[9px] text-[#6b645c]">
               Map Legend
             </p>

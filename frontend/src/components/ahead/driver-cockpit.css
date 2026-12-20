@@ -1,0 +1,325 @@
+/* SYGNAL Driver Cockpit — matte obsidian carbon & surgical signal red.
+   Scoped strictly to .sygnal-cockpit so other dashboard views stay untouched. */
+
+.sygnal-cockpit {
+  background: #060607;
+  color: #f4f4f5;
+  color-scheme: dark;
+  --sc-bg: #060607;
+  --sc-surface: #0c0c0f;
+  --sc-inset: #131317;
+  --sc-line: rgba(255, 255, 255, 0.085);
+  --sc-line-strong: rgba(255, 255, 255, 0.2);
+  --sc-text: #f4f4f5;
+  --sc-muted: #8b8b94;
+  --sc-red: #e10600;
+  --sc-red-wash: rgba(225, 6, 0, 0.09);
+  --sc-red-border: rgba(225, 6, 0, 0.42);
+}
+
+/* Header instrument strip */
+.sygnal-cockpit header {
+  background: rgba(8, 8, 10, 0.94) !important;
+  border-bottom: 1px solid var(--sc-line) !important;
+  padding-top: 0.55rem !important;
+  padding-bottom: 0.55rem !important;
+}
+
+.sygnal-cockpit header a,
+.sygnal-cockpit header span {
+  color: var(--sc-text);
+}
+
+.sygnal-cockpit header nav button,
+.sygnal-cockpit header nav a[class*="rounded-full"] {
+  background: transparent !important;
+  border: 1px solid var(--sc-line) !important;
+  border-radius: 6px !important;
+  color: #d4d4d8 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+  padding: 0.36rem 0.72rem !important;
+}
+
+.sygnal-cockpit header nav button:hover,
+.sygnal-cockpit header nav a[class*="rounded-full"]:hover {
+  border-color: var(--sc-line-strong) !important;
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.sygnal-cockpit header nav button[class*="bg-[#e10600]"],
+.sygnal-cockpit header nav button[class*="bg-[#15120f]"] {
+  background: var(--sc-red) !important;
+  border-color: var(--sc-red) !important;
+  color: #ffffff !important;
+}
+
+/* Map & sidebar base surfaces */
+.sygnal-cockpit main {
+  padding: 0.75rem !important;
+}
+
+.sygnal-cockpit aside {
+  gap: 0.65rem !important;
+  padding-right: 0.25rem !important;
+}
+
+/* Slim matte-dark scrollbar (replaces bright Windows scrollbar) */
+.sygnal-cockpit aside::-webkit-scrollbar,
+.sygnal-cockpit aside *::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.sygnal-cockpit aside::-webkit-scrollbar-track,
+.sygnal-cockpit aside *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sygnal-cockpit aside::-webkit-scrollbar-thumb,
+.sygnal-cockpit aside *::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.sygnal-cockpit aside::-webkit-scrollbar-thumb:hover,
+.sygnal-cockpit aside *::-webkit-scrollbar-thumb:hover {
+  background: rgba(225, 6, 0, 0.65);
+}
+
+.sygnal-cockpit aside,
+.sygnal-cockpit aside * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+/* Sharp matte carbon cards — kill soft SaaS shadows & puffy radii */
+.sygnal-cockpit section,
+.sygnal-cockpit .sygnal-map-shell {
+  background: var(--sc-surface) !important;
+  border: 1px solid var(--sc-line) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  color: var(--sc-text) !important;
+}
+
+.sygnal-cockpit section {
+  padding: 0.85rem 0.95rem !important;
+}
+
+/* Active hazard card with razor red accent edge */
+.sygnal-cockpit article[role="status"] {
+  background: linear-gradient(90deg, rgba(225, 6, 0, 0.13) 0%, rgba(16, 10, 11, 0.92) 65%) !important;
+  border: 1px solid rgba(225, 6, 0, 0.28) !important;
+  border-left: 3px solid var(--sc-red) !important;
+  border-radius: 8px !important;
+}
+
+/* Section headings: crisp micro telemetry labels */
+.sygnal-cockpit h2 {
+  font-size: 10px !important;
+  letter-spacing: 0.15em !important;
+  color: #a1a1aa !important;
+  font-weight: 700 !important;
+}
+
+/* Text color normalization */
+.sygnal-cockpit :is([class~="text-[#15120f]"], [class~="text-[#2d2722]"], [class~="text-[#3a342e]"]) {
+  color: var(--sc-text) !important;
+}
+
+.sygnal-cockpit :is([class~="text-[#6b645c]"], [class~="text-[#8b8278]"]) {
+  color: var(--sc-muted) !important;
+}
+
+.sygnal-cockpit [class~="text-[#e10600]"] {
+  color: #ff453a !important;
+}
+
+/* Numeric telemetry alignment */
+.sygnal-cockpit .font-mono,
+.sygnal-cockpit time,
+.sygnal-cockpit span[class*="font-black"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hairline border normalization */
+.sygnal-cockpit :is([class~="border-[#15120f]/10"], [class~="border-[#15120f]/15"], [class~="border-[#15120f]/20"], [class~="border-[#15120f]/25"]) {
+  border-color: var(--sc-line) !important;
+}
+
+/* Recessed inner tiles & rows (flat matte, crisp separation) */
+.sygnal-cockpit [class~="bg-[#f7f5f1]"],
+.sygnal-cockpit [class~="bg-[#f3efe8]"] {
+  background: var(--sc-inset) !important;
+  border-color: rgba(255, 255, 255, 0.065) !important;
+}
+
+.sygnal-cockpit [class~="bg-[#fff6f5]"],
+.sygnal-cockpit [class~="bg-[#fff5f5]"] {
+  background: var(--sc-red-wash) !important;
+  border-color: var(--sc-red-border) !important;
+}
+
+/* Clean flat inputs & selects */
+.sygnal-cockpit input,
+.sygnal-cockpit select {
+  background: #08080a !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 6px !important;
+  color: #f4f4f5 !important;
+  font-size: 12px !important;
+}
+
+.sygnal-cockpit input:focus,
+.sygnal-cockpit select:focus {
+  border-color: var(--sc-red) !important;
+  background: #0c0c0f !important;
+}
+
+.sygnal-cockpit input::placeholder {
+  color: #63636c !important;
+}
+
+/* Action buttons — sharp tactile automotive feel */
+.sygnal-cockpit aside button[type="submit"],
+.sygnal-cockpit aside button[class*="bg-[#15120f]"] {
+  background: #1f1f24 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 6px !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+}
+
+.sygnal-cockpit aside button[type="submit"]:hover,
+.sygnal-cockpit aside button[class*="bg-[#15120f]"]:hover {
+  background: var(--sc-red) !important;
+  border-color: var(--sc-red) !important;
+}
+
+.sygnal-cockpit button[class*="bg-[#e10600]"] {
+  background: var(--sc-red) !important;
+  border-radius: 6px !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.sygnal-cockpit button[class*="bg-[#e10600]"]:hover {
+  background: #ff1e17 !important;
+}
+
+/* Map toolbar */
+.sygnal-cockpit .sygnal-map-toolbar {
+  background: #09090c !important;
+  border-bottom: 1px solid var(--sc-line) !important;
+  padding: 0.45rem 0.7rem !important;
+}
+
+.sygnal-cockpit .sygnal-map-toolbar button {
+  border-radius: 5px !important;
+}
+
+.sygnal-cockpit .sygnal-map-toolbar [class~="bg-white"] {
+  background: #141418 !important;
+  color: #e4e4e7 !important;
+  border-color: var(--sc-line) !important;
+}
+
+.sygnal-cockpit .sygnal-map-toolbar [class~="bg-[#15120f]"] {
+  background: var(--sc-red) !important;
+  color: #ffffff !important;
+}
+
+/* Turn-by-turn floating HUD banner — precision frosted cockpit card */
+.sygnal-cockpit .sygnal-nav-hud {
+  background: rgba(8, 8, 10, 0.92) !important;
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-top: 2px solid var(--sc-red) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* Bottom floating simulation dock */
+.sygnal-cockpit .sygnal-sim-dock {
+  background: rgba(8, 8, 10, 0.94) !important;
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 9px !important;
+  padding: 0.4rem 0.55rem !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6) !important;
+}
+
+.sygnal-cockpit .sygnal-sim-dock button[class*="bg-white"] {
+  background: #18181d !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  border-radius: 6px !important;
+  color: #f4f4f5 !important;
+}
+
+.sygnal-cockpit .sygnal-sim-dock button[class*="bg-white"]:hover {
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  background: #23232a !important;
+}
+
+/* Right-side floating map controls */
+.sygnal-cockpit .sygnal-map-controls button,
+.sygnal-cockpit .sygnal-map-controls > div {
+  background: rgba(9, 9, 12, 0.92) !important;
+  backdrop-filter: blur(10px);
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #f4f4f5 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45) !important;
+}
+
+.sygnal-cockpit .sygnal-map-controls button:hover {
+  border-color: var(--sc-red) !important;
+  color: #ffffff !important;
+}
+
+.sygnal-cockpit .sygnal-map-controls button[class*="bg-[#15120f]"],
+.sygnal-cockpit .sygnal-map-controls div[class*="bg-[#e10600]"] {
+  background: var(--sc-red) !important;
+  border-color: var(--sc-red) !important;
+  color: #ffffff !important;
+}
+
+/* Legend card */
+.sygnal-cockpit .sygnal-legend-card {
+  background: rgba(9, 9, 12, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 8px !important;
+  color: #e4e4e7 !important;
+}
+
+/* Map dark chrome */
+.sygnal-cockpit .leaflet-container {
+  background: #060607 !important;
+}
+
+.sygnal-cockpit .leaflet-control-attribution {
+  background: rgba(6, 6, 7, 0.85) !important;
+  color: #71717a !important;
+  font-size: 9px !important;
+}
+
+.sygnal-cockpit .leaflet-control-attribution a {
+  color: #a1a1aa !important;
+}
+
+.sygnal-cockpit .leaflet-control-scale-line {
+  background: rgba(9, 9, 12, 0.88) !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+  color: #e4e4e7 !important;
+}
+
+.sygnal-cockpit .leaflet-popup-content-wrapper,
+.sygnal-cockpit .leaflet-popup-tip {
+  background: #101014 !important;
+  color: #f4f4f5 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}

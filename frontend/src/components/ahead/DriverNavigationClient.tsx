@@ -1,6 +1,6 @@
 "use client";
 
-import "./night.css";
+import "./driver-cockpit.css";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CorridorVectorMap from "@/components/ahead/CorridorVectorMap";
@@ -1359,7 +1359,7 @@ export default function DriverNavigationClient({
       : null;
 
   return (
-    <div className="night min-h-screen bg-[#f7f5f1] text-[#15120f] flex flex-col">
+    <div className="sygnal-cockpit min-h-screen bg-[#060607] text-[#f4f4f5] flex flex-col">
       {/* Editorial Top Bar — exact match to SYGNAL Hero */}
       <header className="sticky top-0 z-30 border-b border-[#15120f]/10 bg-[#f7f5f1]/95 backdrop-blur px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -1525,7 +1525,7 @@ export default function DriverNavigationClient({
               </div>
             )}
             {!accident && showNavBanner && (
-              <div className="pointer-events-none absolute top-14 left-3 z-[460] max-w-[min(22rem,calc(100%-6.5rem))] rounded-2xl bg-[#15120f] p-3.5 text-[#f7f5f1] shadow-[0_18px_40px_rgba(21,18,15,0.3)] border border-white/10">
+              <div className="sygnal-nav-hud pointer-events-none absolute top-14 left-3 z-[460] max-w-[min(22rem,calc(100%-6.5rem))] rounded-2xl bg-[#15120f] p-3.5 text-[#f7f5f1] shadow-[0_18px_40px_rgba(21,18,15,0.3)] border border-white/10">
                 <div className="flex items-start gap-3">
                   <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e10600] text-white">
                     {guidance.arrived || activeRun?.status === "completed" ? (
@@ -1643,7 +1643,7 @@ export default function DriverNavigationClient({
             )}
 
             {/* Floating Simulation Control Pill */}
-            <div hidden={Boolean(accident)} className="[&[hidden]]:hidden absolute bottom-16 sm:bottom-8 right-3 z-[460] flex flex-wrap items-center gap-2 rounded-full border border-[#15120f]/15 bg-white/95 px-3 py-2 shadow-[0_14px_34px_rgba(21,18,15,0.16)] backdrop-blur">
+            <div hidden={Boolean(accident)} className="sygnal-sim-dock [&[hidden]]:hidden absolute bottom-16 sm:bottom-8 right-3 z-[460] flex flex-wrap items-center gap-2 rounded-full border border-[#15120f]/15 bg-white/95 px-3 py-2 shadow-[0_14px_34px_rgba(21,18,15,0.16)] backdrop-blur">
               <select
                 aria-label="Simulation scenario"
                 value={selectedScenarioId}

@@ -131,8 +131,8 @@ function Panel({ incident, steps, ahead, silent, speak, check, close }: Latest &
 
   const lines: { step?: ResponseStep; text: string; waiting: string; failed: string }[] = [
     { text: done("lambda") ? "Accident detected by AWS Lambda" : "Accident detected", waiting: "", failed: "" },
-    { step: "authority", text: "Highway authority told on Telegram", waiting: "Highway authority", failed: "The authority message was not sent" },
     { step: "driver", text: "Driver behind warned", waiting: "Driver behind", failed: "The driver message was not sent" },
+    { step: "authority", text: "Highway authority told on Telegram", waiting: "Highway authority", failed: "The authority message was not sent" },
     ...(stop ? [{ step: "safeStop" as const, text: `Drivers further back sent to ${stop.name}`, waiting: "Drivers further back", failed: "The safe stop message was not sent" }] : []),
     { step: "patrol", text: police ? `Patrol called from ${police.name.split(" & ")[0]}, ${police.km} km away` : "Patrol called", waiting: "Patrol", failed: "The patrol message was not sent" },
   ];

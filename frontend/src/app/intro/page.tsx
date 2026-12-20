@@ -1,9 +1,17 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { TEAM_MEMBERS } from "@/data/team";
 import "./intro.css";
+
+const DEMO = "/fog-test/setup";
+// a full load, so the browser cross-fades the two pages (see globals.css)
+let leaving = false;
+function go(to: string) {
+  if (leaving) return;
+  leaving = true;
+  window.location.assign(to);
+}
 
 // each letter is drawn stroke by stroke, so the name is seen being written
 const LETTERS = [
@@ -15,25 +23,44 @@ const LETTERS = [
   "M10 6V93H55",
 ];
 
-/** The title page that opens the video. Enter, Space or a click goes on to the homepage; R replays. */
+/** The title page that opens the video. Scroll, Enter, Space or a click fades into the demo; H opens the homepage; R replays. */
 export default function IntroPage() {
-  const router = useRouter();
   const [take, setTake] = useState(0);
 
   useEffect(() => {
+    let touchY = 0;
+    leaving = false;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "r" || e.key === "R") return setTake((n) => n + 1);
-      if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") {
+      const key = e.key.toLowerCase();
+      if (key === "r") return setTake((n) => n + 1);
+      if (key === "h") return go("/");
+      if (["enter", " ", "arrowright", "arrowdown", "pagedown"].includes(key)) {
         e.preventDefault();
-        router.push("/");
+        go(DEMO);
       }
     };
+    // a real scroll, not a trackpad twitch
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY > 30) go(DEMO);
+    };
+    const onTouchStart = (e: TouchEvent) => (touchY = e.touches[0].clientY);
+    const onTouchMove = (e: TouchEvent) => {
+      if (touchY - e.touches[0].clientY > 60) go(DEMO);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+    };
+  }, []);
 
   return (
-    <main key={take} className="in" onClick={() => router.push("/")}>
+    <main key={take} className="in" onClick={() => go(DEMO)}>
       <h1 className="in-name" aria-label="SYGNAL">
         <svg viewBox="-10 -12 524 124" aria-hidden="true">
           {LETTERS.map((d, i) => (

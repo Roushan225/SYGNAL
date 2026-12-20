@@ -1663,3 +1663,8 @@ html.lenis body {
     grid-template-columns: 1fr;
   }
 }
+
+/* a soft cross-fade from one page to the next, so the video has no hard cuts */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.8s; animation-timing-function: ease-in-out; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }

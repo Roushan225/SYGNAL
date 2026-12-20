@@ -1502,7 +1502,7 @@ export default function DriverNavigationClient({
                 <button
                   type="button"
                   onClick={() => setMapView("real")}
-                  className="absolute right-3 top-14 z-20 rounded-full border border-[#15120f]/20 bg-white px-3 py-1.5 text-[10px] font-bold text-[#15120f] shadow hover:border-[#e10600]"
+                  className="absolute right-3 top-14 z-20 rounded-md border border-[#e10600]/60 bg-[#0e0e12] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-lg transition hover:bg-[#e10600]"
                 >
                   Open Street Map
                 </button>

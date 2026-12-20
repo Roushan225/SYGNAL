@@ -157,6 +157,29 @@
   border-color: rgba(255, 255, 255, 0.065) !important;
 }
 
+/* Prevent white-on-white anywhere inside Schematic view, buttons, legends, or popups */
+.sygnal-cockpit :is([class~="bg-white"], [class~="bg-white/95"], [class~="bg-white/90"]) {
+  background-color: #141418 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.sygnal-cockpit :is(button[class~="bg-white"], button[class~="bg-white/95"]) {
+  color: #f4f4f5 !important;
+  border-radius: 6px !important;
+}
+
+.sygnal-cockpit :is(button[class~="bg-white"], button[class~="bg-white/95"]):hover {
+  background-color: #1f1f26 !important;
+  border-color: var(--sc-red) !important;
+  color: #ffffff !important;
+}
+
+.sygnal-cockpit [class~="bg-[#15120f]"] {
+  background-color: #2b2b34 !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+}
+
 .sygnal-cockpit [class~="bg-[#fff6f5]"],
 .sygnal-cockpit [class~="bg-[#fff5f5]"] {
   background: var(--sc-red-wash) !important;

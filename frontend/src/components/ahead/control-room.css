@@ -1,24 +1,24 @@
-/* The control room: the same night as the film. Cream words, red for danger, amber for warned, blue for patrol, green for clear. */
-.cr { --red: #ff4a3d; --amber: #ffc46b; --blue: #7cc4ff; --green: #5fe0a0; --cream: #f6ecdc; --dim: #aaa194; --line: rgba(246, 236, 220, 0.13);
-  position: relative; min-height: 100vh; display: flex; flex-direction: column; background: #080a0f; color: var(--cream); font-size: 16px; }
+/* Control room palette: Obsidian Black, Graphite Grey, Crisp White, Deep Crimson & Signal Red */
+.cr { --red: #ff2b2b; --crimson: #b90000; --amber: #f59e0b; --blue: #93c5fd; --green: #34d399; --cream: #ffffff; --dim: #9ca3af; --line: rgba(255, 255, 255, 0.11);
+  position: relative; min-height: 100vh; display: flex; flex-direction: column; background: #070709; color: var(--cream); font-size: 16px; }
 .cr p, .cr h1, .cr h2, .cr ul { margin: 0; padding: 0; }
 .cr ul { list-style: none; }
 .cr a { color: inherit; text-decoration: none; }
 .cr :focus-visible { outline: 2px solid var(--cream); outline-offset: 4px; border-radius: 6px; }
 
-.cr-bar { position: relative; z-index: 20; display: flex; align-items: center; gap: 34px; padding: 20px 40px; }
-.cr-brand { display: flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 700; letter-spacing: -0.03em; }
-.cr-brand i { width: 11px; height: 11px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 16px 2px rgba(255, 59, 48, 0.7); }
+.cr-bar { position: relative; z-index: 20; display: flex; align-items: center; gap: 34px; padding: 18px 40px; background: #0b0b0e; border-bottom: 1px solid rgba(185, 0, 0, 0.28); }
+.cr-brand { display: flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 700; letter-spacing: -0.03em; color: #ffffff; }
+.cr-brand i { width: 11px; height: 11px; border-radius: 50%; background: #ff1e1e; box-shadow: 0 0 14px 2px rgba(255, 30, 30, 0.7); }
 .cr-bar nav { display: flex; gap: 6px; align-items: center; }
-.cr-bar nav a, .cr-more summary { padding: 9px 16px; border-radius: 999px; color: var(--dim); font-weight: 500; cursor: pointer; transition: color 0.2s, background 0.2s; }
-.cr-bar nav a:hover, .cr-more summary:hover { color: var(--cream); }
-.cr-bar nav a[aria-current] { color: var(--cream); background: rgba(246, 236, 220, 0.1); }
+.cr-bar nav a, .cr-more summary { padding: 8px 16px; border-radius: 999px; color: var(--dim); font-weight: 500; cursor: pointer; transition: color 0.2s, background 0.2s, box-shadow 0.2s; }
+.cr-bar nav a:hover, .cr-more summary:hover { color: #ffffff; background: rgba(255, 255, 255, 0.06); }
+.cr-bar nav a[aria-current] { color: #ffffff; background: rgba(185, 0, 0, 0.24); box-shadow: inset 0 0 0 1px rgba(255, 43, 43, 0.45); }
 .cr-more { position: relative; margin-left: auto; }
 .cr-more summary { list-style: none; }
 .cr-more summary::-webkit-details-marker { display: none; }
-.cr-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 250px; padding: 10px; border-radius: 16px; background: #14171f; box-shadow: 0 0 0 1px var(--line), 0 30px 60px #000; display: grid; }
-.cr-menu a { padding: 10px 14px; border-radius: 10px; }
-.cr-menu a:hover { background: rgba(246, 236, 220, 0.08); }
+.cr-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 250px; padding: 10px; border-radius: 16px; background: #141519; box-shadow: 0 0 0 1px var(--line), 0 30px 60px #000; display: grid; }
+.cr-menu a { padding: 10px 14px; border-radius: 10px; color: #e5e7eb; }
+.cr-menu a:hover { background: rgba(185, 0, 0, 0.18); color: #ffffff; }
 .cr-menu p { padding: 12px 14px 10px; margin-top: 8px; border-top: 1px solid var(--line); font-size: 14px; color: var(--dim); }
 
 /* the wall */

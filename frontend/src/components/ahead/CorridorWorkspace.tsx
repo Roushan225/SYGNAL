@@ -686,11 +686,23 @@ export default function CorridorWorkspace({
               }
             : cameraStatuses.find((s) => s.cameraId === cam.id);
           const cardState = getCardStateLabel(clip, stRow);
+          const mvTrend = stRow?.results?.speedMetrics?.relativeMovementTrend;
+          const hasRedSignal =
+            Boolean(stRow?.results?.densityAndClustering?.queueFormationDetected) ||
+            mvTrend === "sudden_slowing" ||
+            mvTrend === "stationary";
+          const hasAmberSignal =
+            !hasRedSignal && (mvTrend === "slowing" || mvTrend === "insufficient_data");
+          const cardAccentBorder = hasRedSignal
+            ? "border-red-300"
+            : hasAmberSignal
+            ? "border-amber-300"
+            : "border-slate-200";
 
           return (
             <div
               key={cam.id}
-              className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between gap-3"
+              className={`rounded-xl border ${cardAccentBorder} bg-white p-4 flex flex-col justify-between gap-3`}
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -746,7 +758,17 @@ export default function CorridorWorkspace({
                     </p>
                     <p className="text-slate-600">
                       <strong>Movement:</strong>{" "}
-                      {stRow.results.speedMetrics?.relativeMovementTrend.replace("_", " ")}
+                      <span
+                        className={
+                          mvTrend === "sudden_slowing" || mvTrend === "stationary"
+                            ? "font-semibold text-red-700"
+                            : mvTrend === "slowing" || mvTrend === "insufficient_data"
+                            ? "font-semibold text-amber-700"
+                            : "font-semibold text-emerald-700"
+                        }
+                      >
+                        {mvTrend?.replace(/_/g, " ") ?? "—"}
+                      </span>
                     </p>
                     <p className="text-slate-600">
                       <strong>Density:</strong>{" "}

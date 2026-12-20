@@ -175,8 +175,6 @@ function segmentColor(riskLevel: RoadSegment["riskLevel"]): string {
   }
 }
 
-let mapMountCounter = 0;
-
 export default function HighwayMap({
   zones,
   segments,
@@ -188,9 +186,8 @@ export default function HighwayMap({
   drawnPoints = [],
   onAddDrawPoint,
 }: HighwayMapProps) {
-  const _reactId = useId();
-  void _reactId;
-  const [mapDomId] = useState(() => `ahead-mappls-${++mapMountCounter}`);
+  const reactId = useId().replace(/:/g, "");
+  const mapDomId = `ahead-mappls-${reactId}`;
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<MapplsInstance | null>(null);
   const mapLoadedRef = useRef(false);
@@ -264,8 +261,13 @@ export default function HighwayMap({
         if (cancelled) return;
         const initMap = (attempt: number) => {
           if (cancelled) return;
-          const containerEl = mapContainerRef.current ?? document.getElementById(mapDomId);
-          if (!containerEl) return;
+          const containerEl = document.getElementById(mapDomId);
+          if (!containerEl) {
+            if (attempt < 5 && !cancelled) {
+              setTimeout(() => initMap(attempt + 1), 100);
+            }
+            return;
+          }
           containerEl.innerHTML = "";
 
           try {
@@ -291,12 +293,6 @@ export default function HighwayMap({
             } else {
               setTimeout(onLoaded, 350);
             }
-            setTimeout(() => {
-              if (!cancelled && !mapLoadedRef.current && mapInstanceRef.current) {
-                mapLoadedRef.current = true;
-                setMapReady(true);
-              }
-            }, 1200);
           } catch (err) {
             if (attempt < 2 && !cancelled) {
               setTimeout(() => initMap(attempt + 1), 250);

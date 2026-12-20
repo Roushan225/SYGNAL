@@ -43,13 +43,13 @@ function wmoShort(code: number): string {
 function riskBadgeStyle(level: GroqWeatherAnalysis["riskLevel"]): string {
   switch (level) {
     case "CRITICAL":
-      return "border-red-500/50 bg-red-500/20 text-red-200";
+      return "border-[#ef1200]/70 bg-[#ef1200]/25 text-[#ffd1cc]";
     case "HIGH":
-      return "border-orange-500/50 bg-orange-500/20 text-orange-200";
+      return "border-[#ff5a36]/60 bg-[#ff5a36]/20 text-[#ffd8cc]";
     case "MODERATE":
-      return "border-amber-400/50 bg-amber-400/20 text-amber-200";
+      return "border-[#f2c483]/60 bg-[#f2c483]/18 text-[#fae5c4]";
     default:
-      return "border-emerald-400/50 bg-emerald-500/20 text-emerald-200";
+      return "border-[#4ade80]/55 bg-[#4ade80]/15 text-[#c7f9d9]";
   }
 }
 
@@ -66,41 +66,37 @@ function riskMeterIndex(level: GroqWeatherAnalysis["riskLevel"]): number {
   }
 }
 
-function visibilityColor(visM: number | null): {
+function visibilityTheme(visM: number | null): {
   stroke: string;
   text: string;
-  glow: string;
   label: string;
-  cardGrad: string;
+  cardBg: string;
   border: string;
 } {
   if (visM !== null && visM < 1000) {
     return {
-      stroke: "#ef4444",
-      text: "text-red-300",
-      glow: "bg-red-500/20",
-      label: "Dense Fog Risk",
-      cardGrad: "from-red-500/20 via-[#151114] to-[#0f1014]",
-      border: "border-red-500/40",
+      stroke: "#ef1200",
+      text: "text-[#ff6b61]",
+      label: "Dense fog alert",
+      cardBg: "from-[#450a0a]/65 via-[#180c0d] to-[#0d0f12]",
+      border: "border-[#ef1200]/55",
     };
   }
   if (visM !== null && visM < 3000) {
     return {
-      stroke: "#f59e0b",
-      text: "text-amber-300",
-      glow: "bg-amber-500/20",
-      label: "Reduced Visibility",
-      cardGrad: "from-amber-500/20 via-[#151310] to-[#0f1014]",
-      border: "border-amber-500/40",
+      stroke: "#ff7a45",
+      text: "text-[#f2c483]",
+      label: "Reduced sightline",
+      cardBg: "from-[#431407]/55 via-[#18100d] to-[#0d0f12]",
+      border: "border-[#ff7a45]/45",
     };
   }
   return {
-    stroke: "#10b981",
-    text: "text-emerald-300",
-    glow: "bg-emerald-500/20",
-    label: "Clear Sightline",
-    cardGrad: "from-emerald-500/18 via-[#101614] to-[#0f1014]",
-    border: "border-emerald-500/35",
+    stroke: "#4ade80",
+    text: "text-[#4ade80]",
+    label: "Cleared · good sight",
+    cardBg: "from-[#0d2418]/75 via-[#0f1613] to-[#0d0f12]",
+    border: "border-[#4ade80]/40",
   };
 }
 
@@ -152,7 +148,6 @@ export default function WeatherIntelligenceClient({
     };
   }, [zoneId]);
 
-  // Fetch real 12-hour forecast from free Open-Meteo API for the zone centroid
   const centroidLat = weather?.centroid?.[0] ?? null;
   const centroidLng = weather?.centroid?.[1] ?? null;
 
@@ -254,34 +249,35 @@ export default function WeatherIntelligenceClient({
     }
   }
 
-  const visStyle = visibilityColor(weather?.visibilityMeters ?? null);
+  const visTheme = visibilityTheme(weather?.visibilityMeters ?? null);
   const visPct =
     weather?.visibilityMeters !== null && weather?.visibilityMeters !== undefined
       ? Math.max(0, Math.min(1, weather.visibilityMeters / 10000))
       : 0;
-  const ringCirc = 2 * Math.PI * 24;
+  const ringCirc = 2 * Math.PI * 26;
 
-  // Compute SVG chart geometry for 12h Visibility & Temperature/Humidity graphs
   const charts = useMemo(() => {
     if (hourly.length < 2) return null;
-    const W = 520;
-    const H = 190;
-    const padL = 42;
+    const W = 540;
+    const H = 205;
+    const padL = 44;
     const padR = 16;
     const padT = 18;
-    const padB = 28;
+    const padB = 30;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     const stepX = plotW / (hourly.length - 1);
 
-    // Visibility chart (0 .. max(10000, maxVis))
     const maxVis = Math.max(10000, ...hourly.map((p) => p.visibilityM));
     const visY = (v: number) => padT + plotH - (Math.max(0, v) / maxVis) * plotH;
     const visPts = hourly.map((p, i) => ({ x: padL + i * stepX, y: visY(p.visibilityM), p }));
-    const visLine = visPts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
-    const visArea = `${visLine} L${visPts[visPts.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} L${visPts[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+    const visLine = visPts
+      .map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
+      .join(" ");
+    const visArea = `${visLine} L${visPts[visPts.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(
+      1
+    )} L${visPts[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
 
-    // Temperature + Humidity chart
     const temps = hourly.map((p) => p.tempC);
     const minT = Math.floor(Math.min(...temps) - 2);
     const maxT = Math.ceil(Math.max(...temps) + 2);
@@ -289,7 +285,9 @@ export default function WeatherIntelligenceClient({
     const tempY = (t: number) => padT + plotH - ((t - minT) / spanT) * plotH;
     const humY = (h: number) => padT + plotH - (Math.max(0, Math.min(100, h)) / 100) * plotH;
     const tempPts = hourly.map((p, i) => ({ x: padL + i * stepX, y: tempY(p.tempC), p }));
-    const tempLine = tempPts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+    const tempLine = tempPts
+      .map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
+      .join(" ");
 
     const maxWind = Math.max(10, ...hourly.map((p) => p.windKmh));
     const minVis12 = Math.min(...hourly.map((p) => p.visibilityM));
@@ -326,111 +324,117 @@ export default function WeatherIntelligenceClient({
   const activeTempPt = hoverTempIdx !== null && charts ? charts.tempPts[hoverTempIdx] : null;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-white">
+    <div className="space-y-6 pb-8">
+      {/* Hero Header — echoes SYGNAL Road night-highway banner */}
+      <header className="relative overflow-hidden rounded-2xl border border-[#ef1200]/25 bg-gradient-to-br from-[#2a0808]/60 via-[#0d0f12] to-[#080a0c] p-6">
+        <div className="flex flex-wrap items-end justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ef1200]/50 bg-[#ef1200]/15 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#ff7d73]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#ef1200]" />
+                Live Highway Weather
+              </span>
+              <span className="rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-[#d4d8df]">
+                OpenWeather · Open-Meteo · Groq
+              </span>
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
               Weather Intelligence
             </h1>
-            <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-              Live · OpenWeather + Open-Meteo + Groq
-            </span>
+            <p className="text-sm text-[#c8cdd6] max-w-2xl">
+              Live conditions, 12-hour fog &amp; thermal forecasts, and safety recommendations for{" "}
+              <span className="font-semibold text-[#f2c483]">{selectedZone?.name}</span>.
+            </p>
           </div>
-          <p className="mt-1 text-xs text-zinc-400">
-            Live atmospheric telemetry, 12-hour fog/visibility trends, and AI safety guidance for{" "}
-            <span className="font-semibold text-zinc-200">{selectedZone?.name}</span>.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Select highway zone"
-            value={zoneId}
-            onChange={(e) => setZoneId(e.target.value)}
-            className="rounded-lg border border-white/15 bg-[#14161c] px-3 py-2 text-xs font-medium text-zinc-100 focus:border-cyan-400 focus:outline-none"
-          >
-            {zones.map((z) => (
-              <option key={z.id} value={z.id}>
-                {z.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => void handleRefreshWeather()}
-            disabled={loadingWeather}
-            className="rounded-lg border border-white/15 bg-[#14161c] px-3.5 py-2 text-xs font-semibold text-zinc-100 transition hover:border-cyan-400/60 hover:text-cyan-200 disabled:opacity-50"
-          >
-            {loadingWeather ? "Refreshing..." : "Refresh weather"}
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleRunGroqWeatherAnalysis(true)}
-            disabled={runningGroq || !weather || weather.status === "unconfigured"}
-            className="rounded-lg bg-gradient-to-r from-[#e10600] to-[#ff4d2e] px-4 py-2 text-xs font-bold text-white shadow-[0_6px_20px_rgba(225,6,0,0.35)] transition hover:brightness-110 disabled:opacity-50"
-          >
-            {runningGroq ? "Analysing weather..." : "Run Groq Weather Analysis"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              aria-label="Select highway zone"
+              value={zoneId}
+              onChange={(e) => setZoneId(e.target.value)}
+              className="rounded-full border border-white/20 bg-[#111317] px-4 py-2.5 text-xs font-semibold text-white focus:border-[#ef1200] focus:outline-none"
+            >
+              {zones.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => void handleRefreshWeather()}
+              disabled={loadingWeather}
+              className="rounded-full border border-white/20 bg-[#15181d] px-4 py-2.5 text-xs font-semibold text-white transition hover:border-[#f2c483]/70 hover:text-[#f2c483] disabled:opacity-50"
+            >
+              {loadingWeather ? "Refreshing..." : "Refresh weather"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleRunGroqWeatherAnalysis(true)}
+              disabled={runningGroq || !weather || weather.status === "unconfigured"}
+              className="rounded-full bg-[#ef1200] px-6 py-2.5 text-xs font-bold tracking-wide text-white shadow-[0_8px_28px_rgba(239,18,0,0.42)] transition hover:bg-[#ff2b1a] disabled:opacity-50"
+            >
+              {runningGroq ? "Analysing weather..." : "Run Groq Analysis"}
+            </button>
+          </div>
         </div>
       </header>
 
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/45 bg-red-500/15 px-4 py-3 text-xs font-medium text-red-200"
+          className="rounded-xl border border-[#ef1200]/55 bg-[#2d0a0a] px-4 py-3 text-sm font-medium text-[#ffd1cc]"
         >
           {error}
         </div>
       )}
 
-      {/* Section 1: Color-coded Live Weather Gauges */}
-      <section className="rounded-2xl border border-white/10 bg-[#0d0f14] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-100">
-              1. Measured Zone Weather Observations
+      {/* Section 1: High-Contrast Live Metric Cards (Red / Ember / Gold / Patrol Blue / Cleared Green) */}
+      <section className="rounded-2xl border border-white/12 bg-[#0b0d10] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#ef1200]" />
+            <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+              1. Measured Zone Observations
             </h2>
           </div>
           {weather?.observedAt && (
-            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-mono text-zinc-300">
+            <span className="text-xs font-mono text-[#c8cdd6]">
               Observed {formatIstTimestamp(weather.observedAt)} · {weather.source}
             </span>
           )}
         </div>
 
         {!weather ? (
-          <p className="text-xs text-zinc-400">Loading OpenWeather data...</p>
+          <p className="text-sm text-[#c8cdd6]">Loading OpenWeather data...</p>
         ) : weather.status === "unconfigured" || weather.status === "unavailable" ? (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200">
+          <div className="rounded-xl border border-[#f2c483]/45 bg-[#291f10] p-4 text-sm text-[#fae5c4]">
             <strong>Weather unavailable:</strong> {weather.error}
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 text-xs">
-            {/* Temperature Card — Amber/Orange */}
-            <div className="relative overflow-hidden rounded-xl border border-amber-500/35 bg-gradient-to-br from-amber-500/20 via-[#16130f] to-[#0f1014] p-4 space-y-2.5">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {/* Temperature — Crimson Ember + Headlight Gold */}
+            <div className="rounded-xl border border-[#ff5a36]/40 bg-gradient-to-br from-[#3b110d]/70 via-[#161010] to-[#0d0f12] p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#f2c483]">
                   Temperature
                 </p>
-                <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
-                  Thermal
+                <span className="rounded-full bg-[#ff5a36]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#ffb09c]">
+                  THERMAL
                 </span>
               </div>
-              <p className="text-3xl font-black tracking-tight text-white tabular-nums">
+              <p className="text-4xl font-bold tracking-tight text-white tabular-nums">
                 {weather.temperatureC !== null ? `${weather.temperatureC.toFixed(1)}°C` : "—"}
               </p>
-              <p className="capitalize text-xs font-medium text-amber-100/90">
+              <p className="capitalize text-sm font-medium text-[#f2d7a8]">
                 {weather.weatherDescription || weather.weatherCondition || "—"}
               </p>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-sky-400 via-amber-400 to-orange-500 transition-all"
+                  className="h-full rounded-full bg-gradient-to-r from-[#7cb7ff] via-[#f2c483] to-[#ef1200] transition-all"
                   style={{
                     width: `${Math.max(
-                      8,
+                      10,
                       Math.min(100, (((weather.temperatureC ?? 20) - 0) / 45) * 100)
                     )}%`,
                   }}
@@ -438,53 +442,53 @@ export default function WeatherIntelligenceClient({
               </div>
             </div>
 
-            {/* Visibility Radial Gauge — Emerald / Amber / Red */}
+            {/* Visibility Radial Gauge — Cleared Emerald / Ember / Signal Red */}
             <div
-              className={`relative overflow-hidden rounded-xl border ${visStyle.border} bg-gradient-to-br ${visStyle.cardGrad} p-4 flex items-center justify-between gap-3`}
+              className={`rounded-xl border ${visTheme.border} bg-gradient-to-br ${visTheme.cardBg} p-5 flex items-center justify-between gap-3`}
             >
               <div className="space-y-1.5 min-w-0">
-                <p className={`text-[10px] font-bold uppercase tracking-widest ${visStyle.text}`}>
+                <p className={`text-[11px] font-bold uppercase tracking-widest ${visTheme.text}`}>
                   Visibility &amp; Fog
                 </p>
-                <p className="text-2xl font-black tracking-tight text-white tabular-nums">
+                <p className="text-3xl font-bold tracking-tight text-white tabular-nums">
                   {weather.visibilityMeters !== null
                     ? weather.visibilityMeters >= 1000
                       ? `${(weather.visibilityMeters / 1000).toFixed(1)} km`
                       : `${weather.visibilityMeters} m`
                     : "—"}
                 </p>
-                <p className={`text-[11px] font-semibold ${visStyle.text}`}>{visStyle.label}</p>
-                <p className="text-[10px] text-zinc-400">
-                  Fog/Mist: {weather.fogMistReported ? "Reported" : "Not reported"}
+                <p className={`text-xs font-semibold ${visTheme.text}`}>{visTheme.label}</p>
+                <p className="text-xs text-[#c8cdd6]">
+                  Fog/Mist: {weather.fogMistReported ? "Reported" : "None"}
                 </p>
               </div>
-              <svg width="64" height="64" viewBox="0 0 64 64" className="shrink-0">
+              <svg width="68" height="68" viewBox="0 0 68 68" className="shrink-0">
                 <circle
-                  cx="32"
-                  cy="32"
-                  r="24"
+                  cx="34"
+                  cy="34"
+                  r="26"
                   fill="none"
-                  stroke="rgba(255,255,255,0.1)"
-                  strokeWidth="6"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="6.5"
                 />
                 <circle
-                  cx="32"
-                  cy="32"
-                  r="24"
+                  cx="34"
+                  cy="34"
+                  r="26"
                   fill="none"
-                  stroke={visStyle.stroke}
-                  strokeWidth="6"
+                  stroke={visTheme.stroke}
+                  strokeWidth="6.5"
                   strokeLinecap="round"
                   strokeDasharray={ringCirc}
                   strokeDashoffset={ringCirc * (1 - visPct)}
-                  transform="rotate(-90 32 32)"
+                  transform="rotate(-90 34 34)"
                 />
                 <text
-                  x="32"
-                  y="36"
+                  x="34"
+                  y="38"
                   textAnchor="middle"
                   fill="#ffffff"
-                  fontSize="11"
+                  fontSize="12"
                   fontWeight="800"
                 >
                   {Math.round(visPct * 100)}%
@@ -492,70 +496,70 @@ export default function WeatherIntelligenceClient({
               </svg>
             </div>
 
-            {/* Humidity & Rain — Cyan/Sky */}
-            <div className="relative overflow-hidden rounded-xl border border-sky-500/35 bg-gradient-to-br from-sky-500/20 via-[#0f151b] to-[#0f1014] p-4 space-y-2.5">
+            {/* Humidity & Rain — Patrol Sky Blue */}
+            <div className="rounded-xl border border-[#7cb7ff]/40 bg-gradient-to-br from-[#102238]/75 via-[#0f141b] to-[#0d0f12] p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-sky-300">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#7cb7ff]">
                   Humidity &amp; Rain
                 </p>
-                <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-200 tabular-nums">
+                <span className="rounded-full bg-[#7cb7ff]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#c7e0ff] tabular-nums">
                   {weather.rainfallMm1h ?? 0} mm/h
                 </span>
               </div>
-              <p className="text-3xl font-black tracking-tight text-white tabular-nums">
+              <p className="text-4xl font-bold tracking-tight text-white tabular-nums">
                 {weather.humidityPct ?? "—"}%
               </p>
-              <p className="text-[11px] text-sky-100/80">
+              <p className="text-sm font-medium text-[#d4e7ff]">
                 {(weather.humidityPct ?? 0) >= 85
-                  ? "High moisture — watch for fog"
+                  ? "High moisture — watch fog"
                   : (weather.humidityPct ?? 0) >= 60
                   ? "Moderate air moisture"
                   : "Dry air — low fog risk"}
               </p>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all"
-                  style={{ width: `${Math.max(4, Math.min(100, weather.humidityPct ?? 0))}%` }}
+                  className="h-full rounded-full bg-gradient-to-r from-[#38bdf8] to-[#7cb7ff] transition-all"
+                  style={{ width: `${Math.max(5, Math.min(100, weather.humidityPct ?? 0))}%` }}
                 />
               </div>
             </div>
 
-            {/* Wind Compass — Indigo/Violet */}
-            <div className="relative overflow-hidden rounded-xl border border-indigo-500/35 bg-gradient-to-br from-indigo-500/20 via-[#12111a] to-[#0f1014] p-4 flex items-center justify-between gap-3">
+            {/* Wind Compass — Deep Wine / Crimson */}
+            <div className="rounded-xl border border-[#dc2626]/45 bg-gradient-to-br from-[#330b14]/75 via-[#150d10] to-[#0d0f12] p-5 flex items-center justify-between gap-3">
               <div className="space-y-1.5">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-300">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#ff7d73]">
                   Wind Telemetry
                 </p>
-                <p className="text-2xl font-black tracking-tight text-white tabular-nums">
+                <p className="text-3xl font-bold tracking-tight text-white tabular-nums">
                   {weather.windSpeedMs !== null ? `${weather.windSpeedMs.toFixed(1)} m/s` : "—"}
                 </p>
-                <p className="text-[11px] font-semibold text-indigo-200">
+                <p className="text-xs font-semibold text-[#ffd1cc]">
                   {formatWindDir(weather.windDirectionDeg)}
                 </p>
-                <p className="text-[10px] text-zinc-400">
+                <p className="text-xs text-[#c8cdd6]">
                   {weather.windSpeedMs !== null
                     ? `${(weather.windSpeedMs * 3.6).toFixed(1)} km/h surface`
                     : "Calm"}
                 </p>
               </div>
-              <svg width="60" height="60" viewBox="0 0 60 60" className="shrink-0">
+              <svg width="64" height="64" viewBox="0 0 64 64" className="shrink-0">
                 <circle
-                  cx="30"
-                  cy="30"
-                  r="24"
-                  fill="rgba(99,102,241,0.1)"
-                  stroke="rgba(129,140,248,0.4)"
+                  cx="32"
+                  cy="32"
+                  r="25"
+                  fill="rgba(220,38,38,0.12)"
+                  stroke="rgba(255,107,97,0.5)"
                   strokeWidth="1.5"
                 />
-                <text x="30" y="13" textAnchor="middle" fill="#a5b4fc" fontSize="8" fontWeight="700">
+                <text x="32" y="14" textAnchor="middle" fill="#ff7d73" fontSize="9" fontWeight="800">
                   N
                 </text>
-                <text x="30" y="52" textAnchor="middle" fill="#71717a" fontSize="7">
+                <text x="32" y="55" textAnchor="middle" fill="#a1a1aa" fontSize="8">
                   S
                 </text>
-                <g transform={`rotate(${weather.windDirectionDeg ?? 0} 30 30)`}>
-                  <path d="M30 14 L35 32 L30 28 L25 32 Z" fill="#818cf8" />
-                  <circle cx="30" cy="30" r="2.5" fill="#ffffff" />
+                <g transform={`rotate(${weather.windDirectionDeg ?? 0} 32 32)`}>
+                  <path d="M32 15 L37 34 L32 30 L27 34 Z" fill="#ff4d42" />
+                  <circle cx="32" cy="32" r="2.8" fill="#ffffff" />
                 </g>
               </svg>
             </div>
@@ -563,62 +567,62 @@ export default function WeatherIntelligenceClient({
         )}
 
         {weather?.forecastSummary && (
-          <div className="rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-4 py-2.5 text-xs text-cyan-100">
-            <span className="mr-2 font-bold uppercase tracking-wider text-cyan-300">
-              Short-Term Forecast:
+          <div className="rounded-xl border border-[#f2c483]/35 bg-[#1b1610] px-4 py-3 text-sm text-[#fae5c4]">
+            <span className="mr-2 font-bold uppercase tracking-wider text-[#f2c483]">
+              Short-Term Outlook:
             </span>
             {weather.forecastSummary}
           </div>
         )}
       </section>
 
-      {/* Section 2: Interactive 12-Hour Live Forecast Graphs (Open-Meteo) */}
-      <section className="rounded-2xl border border-white/10 bg-[#0d0f14] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-100">
-              2. Next 12 Hours — Visibility, Thermal &amp; Wind Forecast
+      {/* Section 2: Interactive 12-Hour Forecast Graphs */}
+      <section className="rounded-2xl border border-white/12 bg-[#0b0d10] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#f2c483]" />
+            <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+              2. Next 12 Hours — Sightline, Thermal &amp; Wind Trend
             </h2>
           </div>
-          <span className="rounded-full border border-indigo-400/35 bg-indigo-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-200">
-            Open-Meteo Hourly · Hover points
+          <span className="rounded-full border border-[#ff5a36]/40 bg-[#ff5a36]/15 px-3 py-0.5 text-[11px] font-semibold text-[#ffd8cc]">
+            Open-Meteo Live · Hover any point
           </span>
         </div>
 
         {!charts ? (
-          <p className="text-xs text-zinc-400 py-6 text-center">
+          <p className="text-sm text-[#c8cdd6] py-6 text-center">
             Loading 12-hour forecast charts...
           </p>
         ) : (
           <div className="space-y-4">
             <div className="grid gap-4 lg:grid-cols-2">
-              {/* Visibility & Fog Risk Area Chart */}
-              <div className="rounded-xl border border-emerald-500/25 bg-[#10141a] p-4 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Visibility & Fog Thresholds */}
+              <div className="rounded-xl border border-white/12 bg-[#101318] p-4 sm:p-5 space-y-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#4ade80]">
                       Visibility &amp; Fog Thresholds
                     </h3>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="mt-0.5 text-xs text-[#d4d8df]">
                       12h minimum:{" "}
                       <span className="font-bold text-white tabular-nums">
                         {(charts.minVis12 / 1000).toFixed(1)} km
                       </span>
                       {activeVisPt && (
-                        <span className="ml-2 text-emerald-200 font-semibold">
+                        <span className="ml-2 text-[#f2c483] font-semibold">
                           · {activeVisPt.p.label}: {(activeVisPt.p.visibilityM / 1000).toFixed(1)} km (
                           {wmoShort(activeVisPt.p.code)})
                         </span>
                       )}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 text-[10px] text-zinc-400">
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-0.5 w-3 bg-red-400" /> 1 km fog
+                  <div className="flex items-center gap-3 text-[11px] text-[#c8cdd6]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-0.5 w-3.5 bg-[#ef1200]" /> 1 km fog
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-0.5 w-3 bg-amber-400" /> 2.5 km mist
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-0.5 w-3.5 bg-[#f2c483]" /> 2.5 km mist
                     </span>
                   </div>
                 </div>
@@ -629,18 +633,16 @@ export default function WeatherIntelligenceClient({
                   onMouseLeave={() => setHoverVisIdx(null)}
                 >
                   <defs>
-                    <linearGradient id="visGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.45" />
-                      <stop offset="65%" stopColor="#f59e0b" stopOpacity="0.18" />
-                      <stop offset="100%" stopColor="#ef4444" stopOpacity="0.06" />
+                    <linearGradient id="sygnalVisGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#4ade80" stopOpacity="0.38" />
+                      <stop offset="60%" stopColor="#f2c483" stopOpacity="0.18" />
+                      <stop offset="100%" stopColor="#ef1200" stopOpacity="0.12" />
                     </linearGradient>
                   </defs>
 
-                  {/* Gridlines */}
                   {[0, 2500, 5000, 7500, 10000].map((v) => {
                     if (v > charts.maxVis) return null;
                     const y = charts.visY(v);
-                    const isFogLine = v === 1000;
                     return (
                       <g key={v}>
                         <line
@@ -648,16 +650,17 @@ export default function WeatherIntelligenceClient({
                           x2={charts.W - charts.padR}
                           y1={y}
                           y2={y}
-                          stroke={v === 2500 ? "#f59e0b" : isFogLine ? "#ef4444" : "rgba(255,255,255,0.08)"}
-                          strokeDasharray={v === 2500 || isFogLine ? "4 4" : undefined}
-                          strokeWidth={v === 2500 ? 1.2 : 1}
+                          stroke={v === 2500 ? "#f2c483" : "rgba(255,255,255,0.1)"}
+                          strokeDasharray={v === 2500 ? "4 4" : undefined}
+                          strokeWidth={v === 2500 ? 1.3 : 1}
                         />
                         <text
-                          x={charts.padL - 6}
-                          y={y + 3}
+                          x={charts.padL - 7}
+                          y={y + 3.5}
                           textAnchor="end"
-                          fill="#94a3b8"
-                          fontSize="9"
+                          fill="#cbd5e1"
+                          fontSize="10"
+                          fontWeight="600"
                         >
                           {(v / 1000).toFixed(v === 2500 || v === 7500 ? 1 : 0)}k
                         </text>
@@ -665,23 +668,22 @@ export default function WeatherIntelligenceClient({
                     );
                   })}
 
-                  {/* 1 km Fog Line */}
                   <line
                     x1={charts.padL}
                     x2={charts.W - charts.padR}
                     y1={charts.visY(1000)}
                     y2={charts.visY(1000)}
-                    stroke="#ef4444"
+                    stroke="#ef1200"
                     strokeDasharray="4 4"
-                    strokeWidth="1.2"
+                    strokeWidth="1.5"
                   />
 
-                  <path d={charts.visArea} fill="url(#visGrad)" />
+                  <path d={charts.visArea} fill="url(#sygnalVisGrad)" />
                   <path
                     d={charts.visLine}
                     fill="none"
-                    stroke="#34d399"
-                    strokeWidth="2.5"
+                    stroke="#4ade80"
+                    strokeWidth="2.8"
                     strokeLinejoin="round"
                   />
 
@@ -689,10 +691,10 @@ export default function WeatherIntelligenceClient({
                     const isActive = hoverVisIdx === i;
                     const dotColor =
                       pt.p.visibilityM < 1000
-                        ? "#ef4444"
+                        ? "#ef1200"
                         : pt.p.visibilityM < 2500
-                        ? "#f59e0b"
-                        : "#34d399";
+                        ? "#f2c483"
+                        : "#4ade80";
                     return (
                       <g
                         key={pt.p.time}
@@ -703,15 +705,15 @@ export default function WeatherIntelligenceClient({
                           x={pt.x - 16}
                           y={charts.padT}
                           width={32}
-                          height={charts.plotH + 20}
+                          height={charts.plotH + 22}
                           fill="transparent"
                         />
                         <circle
                           cx={pt.x}
                           cy={pt.y}
-                          r={isActive ? 5.5 : 3.2}
+                          r={isActive ? 6 : 3.6}
                           fill={dotColor}
-                          stroke="#0d0f14"
+                          stroke="#0b0d10"
                           strokeWidth="2"
                         />
                         {(i % 2 === 0 || isActive) && (
@@ -719,9 +721,9 @@ export default function WeatherIntelligenceClient({
                             x={pt.x}
                             y={charts.H - 8}
                             textAnchor="middle"
-                            fill={isActive ? "#ffffff" : "#94a3b8"}
-                            fontSize="9"
-                            fontWeight={isActive ? "700" : "500"}
+                            fill={isActive ? "#ffffff" : "#cbd5e1"}
+                            fontSize="10"
+                            fontWeight={isActive ? "800" : "500"}
                           >
                             {pt.p.label}
                           </text>
@@ -732,32 +734,32 @@ export default function WeatherIntelligenceClient({
                 </svg>
               </div>
 
-              {/* Temperature Line + Humidity Bars Chart */}
-              <div className="rounded-xl border border-amber-500/25 bg-[#121116] p-4 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Temperature Crimson-Gold Line + Patrol-Blue Humidity Bars */}
+              <div className="rounded-xl border border-white/12 bg-[#131012] p-4 sm:p-5 space-y-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#ff7d73]">
                       Temperature &amp; Humidity Profile
                     </h3>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="mt-0.5 text-xs text-[#d4d8df]">
                       Range:{" "}
                       <span className="font-bold text-white tabular-nums">
                         {charts.minTemp12.toFixed(0)}° – {charts.maxTemp12.toFixed(0)}°C
                       </span>
                       {activeTempPt && (
-                        <span className="ml-2 text-amber-200 font-semibold">
+                        <span className="ml-2 text-[#7cb7ff] font-semibold">
                           · {activeTempPt.p.label}: {activeTempPt.p.tempC.toFixed(1)}°C /{" "}
                           {activeTempPt.p.humidityPct}%
                         </span>
                       )}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 text-[10px] text-zinc-400">
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-0.5 w-3 bg-amber-400" /> Temp °C
+                  <div className="flex items-center gap-3 text-[11px] text-[#c8cdd6]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-0.5 w-3.5 bg-[#ff4d42]" /> Temp °C
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-sky-500/50" /> Humidity %
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[#7cb7ff]/60" /> Humidity %
                     </span>
                   </div>
                 </div>
@@ -767,7 +769,14 @@ export default function WeatherIntelligenceClient({
                   className="w-full h-auto overflow-visible"
                   onMouseLeave={() => setHoverTempIdx(null)}
                 >
-                  {/* Temp grid */}
+                  <defs>
+                    <linearGradient id="sygnalTempLine" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#f2c483" />
+                      <stop offset="50%" stopColor="#ff5a36" />
+                      <stop offset="100%" stopColor="#ef1200" />
+                    </linearGradient>
+                  </defs>
+
                   {[0, 0.33, 0.66, 1].map((frac) => {
                     const y = charts.padT + charts.plotH * (1 - frac);
                     const val = charts.minT + (charts.maxT - charts.minT) * frac;
@@ -778,14 +787,15 @@ export default function WeatherIntelligenceClient({
                           x2={charts.W - charts.padR}
                           y1={y}
                           y2={y}
-                          stroke="rgba(255,255,255,0.08)"
+                          stroke="rgba(255,255,255,0.09)"
                         />
                         <text
-                          x={charts.padL - 6}
-                          y={y + 3}
+                          x={charts.padL - 7}
+                          y={y + 3.5}
                           textAnchor="end"
-                          fill="#fbbf24"
-                          fontSize="9"
+                          fill="#f2c483"
+                          fontSize="10"
+                          fontWeight="600"
                         >
                           {val.toFixed(0)}°
                         </text>
@@ -793,7 +803,6 @@ export default function WeatherIntelligenceClient({
                     );
                   })}
 
-                  {/* Humidity bars */}
                   {charts.tempPts.map((pt, i) => {
                     const barTop = charts.humY(pt.p.humidityPct);
                     const barH = charts.padT + charts.plotH - barTop;
@@ -806,17 +815,16 @@ export default function WeatherIntelligenceClient({
                         width={16}
                         height={Math.max(2, barH)}
                         rx={3}
-                        fill={isActive ? "rgba(56,189,248,0.55)" : "rgba(56,189,248,0.22)"}
+                        fill={isActive ? "rgba(124,183,255,0.68)" : "rgba(124,183,255,0.28)"}
                       />
                     );
                   })}
 
-                  {/* Temperature line */}
                   <path
                     d={charts.tempLine}
                     fill="none"
-                    stroke="#fbbf24"
-                    strokeWidth="2.6"
+                    stroke="url(#sygnalTempLine)"
+                    strokeWidth="3"
                     strokeLinejoin="round"
                   />
 
@@ -832,15 +840,15 @@ export default function WeatherIntelligenceClient({
                           x={pt.x - 16}
                           y={charts.padT}
                           width={32}
-                          height={charts.plotH + 20}
+                          height={charts.plotH + 22}
                           fill="transparent"
                         />
                         <circle
                           cx={pt.x}
                           cy={pt.y}
-                          r={isActive ? 5.5 : 3.2}
-                          fill="#fbbf24"
-                          stroke="#0d0f14"
+                          r={isActive ? 6 : 3.6}
+                          fill="#ff5a36"
+                          stroke="#0b0d10"
                           strokeWidth="2"
                         />
                         {(i % 2 === 0 || isActive) && (
@@ -848,9 +856,9 @@ export default function WeatherIntelligenceClient({
                             x={pt.x}
                             y={charts.H - 8}
                             textAnchor="middle"
-                            fill={isActive ? "#ffffff" : "#94a3b8"}
-                            fontSize="9"
-                            fontWeight={isActive ? "700" : "500"}
+                            fill={isActive ? "#ffffff" : "#cbd5e1"}
+                            fontSize="10"
+                            fontWeight={isActive ? "800" : "500"}
                           >
                             {pt.p.label}
                           </text>
@@ -862,41 +870,45 @@ export default function WeatherIntelligenceClient({
               </div>
             </div>
 
-            {/* Compact 12-Hour Wind Speed Bar Strip */}
-            <div className="rounded-xl border border-indigo-500/25 bg-[#11121a] p-4 space-y-2.5">
+            {/* Layered Crimson Wind Bar Strip */}
+            <div className="rounded-xl border border-[#dc2626]/30 bg-gradient-to-r from-[#1d0b0d] via-[#110f12] to-[#111318] p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#ff7d73]">
                   12-Hour Wind Speed (km/h) &amp; Rain Timeline
                 </h3>
-                <span className="text-[10px] text-zinc-400">
+                <span className="text-xs text-[#d4d8df]">
                   Peak wind:{" "}
-                  <strong className="text-indigo-200 tabular-nums">
+                  <strong className="text-[#f2c483] tabular-nums">
                     {Math.max(...hourly.map((p) => p.windKmh)).toFixed(1)} km/h
                   </strong>
                 </span>
               </div>
-              <div className="grid grid-cols-12 gap-1.5 items-end h-16">
+              <div className="grid grid-cols-12 gap-2 items-end h-20">
                 {hourly.map((pt) => {
-                  const pct = Math.max(12, Math.round((pt.windKmh / charts.maxWind) * 100));
+                  const pct = Math.max(16, Math.round((pt.windKmh / charts.maxWind) * 100));
                   const hasRain = pt.precipMm > 0;
                   return (
                     <div
                       key={`w-${pt.time}`}
-                      className="flex flex-col items-center gap-1 h-full justify-end"
-                      title={`${pt.label}: ${pt.windKmh} km/h wind · ${pt.precipMm} mm rain · ${wmoShort(pt.code)}`}
+                      className="flex flex-col items-center gap-1.5 h-full justify-end"
+                      title={`${pt.label}: ${pt.windKmh} km/h wind · ${pt.precipMm} mm rain · ${wmoShort(
+                        pt.code
+                      )}`}
                     >
-                      <span className="text-[9px] font-mono text-zinc-300 tabular-nums">
+                      <span className="text-[11px] font-mono font-bold text-white tabular-nums">
                         {Math.round(pt.windKmh)}
                       </span>
                       <div
                         className={`w-full rounded-t-md transition-all ${
                           hasRain
-                            ? "bg-gradient-to-t from-sky-600 to-cyan-300"
-                            : "bg-gradient-to-t from-indigo-600/80 to-violet-400"
+                            ? "bg-gradient-to-t from-[#1d4ed8] to-[#7cb7ff]"
+                            : "bg-gradient-to-t from-[#7f1d1d] via-[#dc2626] to-[#ff6b57]"
                         }`}
-                        style={{ height: `${Math.max(14, Math.round(pct * 0.65))}%` }}
+                        style={{ height: `${Math.max(18, Math.round(pct * 0.62))}%` }}
                       />
-                      <span className="text-[9px] text-zinc-500">{pt.label.slice(0, 2)}h</span>
+                      <span className="text-[10px] font-medium text-[#c8cdd6]">
+                        {pt.label.slice(0, 2)}h
+                      </span>
                     </div>
                   );
                 })}
@@ -906,30 +918,30 @@ export default function WeatherIntelligenceClient({
         )}
       </section>
 
-      {/* Section 3: Groq Highway Weather Safety Assessment */}
-      <section className="rounded-2xl border border-white/10 bg-[#0d0f14] p-6 space-y-5">
+      {/* Section 3: Groq Safety Assessment */}
+      <section className="rounded-2xl border border-white/12 bg-[#0b0d10] p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#e10600] shadow-[0_0_10px_#e10600]" />
-              <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-100">
+            <div className="flex items-center gap-2.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#ef1200]" />
+              <h2 className="text-sm font-bold uppercase tracking-wider text-white">
                 3. Groq Highway Weather Safety Assessment
               </h2>
             </div>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-[#c8cdd6]">
               AI-generated operational guidance derived strictly from the live OpenWeather observation above.
             </p>
           </div>
           {analysis && (
             <div className="flex items-center gap-2">
               <span
-                className={`rounded-full border px-3 py-1 text-[11px] font-bold tracking-wider ${riskBadgeStyle(
+                className={`rounded-full border px-3.5 py-1 text-xs font-bold tracking-wider ${riskBadgeStyle(
                   analysis.riskLevel
                 )}`}
               >
                 {analysis.riskLevel} RISK
               </span>
-              <span className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-semibold uppercase text-zinc-200">
+              <span className="rounded-full border border-white/20 bg-white/[0.06] px-3 py-1 text-xs font-semibold uppercase text-[#e6e8ee]">
                 Confidence: {analysis.confidence}
               </span>
             </div>
@@ -937,97 +949,95 @@ export default function WeatherIntelligenceClient({
         </div>
 
         {!analysis ? (
-          <div className="rounded-xl border border-dashed border-white/20 bg-[#12141b] p-6 text-center space-y-2">
+          <div className="rounded-xl border border-dashed border-white/25 bg-[#12141a] p-6 text-center space-y-2">
             <p className="text-sm font-semibold text-white">
               No Groq weather assessment generated for {selectedZone?.name} yet.
             </p>
-            <p className="text-xs text-zinc-400">
-              Click <strong>Run Groq Weather Analysis</strong> above to evaluate visibility, rainfall, wind, and braking risks.
+            <p className="text-xs text-[#c8cdd6]">
+              Click <strong>Run Groq Analysis</strong> above to evaluate visibility, rainfall, wind, and braking risks.
             </p>
           </div>
         ) : (
           <div className="space-y-5">
             {/* Risk Spectrum Meter */}
-            <div className="space-y-1.5">
-              <div className="grid grid-cols-4 gap-1.5">
-                {["LOW", "MODERATE", "HIGH", "CRITICAL"].map((lbl, idx) => {
-                  const active = idx === riskMeterIndex(analysis.riskLevel);
-                  const barColors = [
-                    "bg-emerald-500",
-                    "bg-amber-400",
-                    "bg-orange-500",
-                    "bg-red-500",
-                  ];
-                  return (
-                    <div key={lbl} className="space-y-1">
-                      <div
-                        className={`h-2 rounded-full transition-all ${
-                          idx <= riskMeterIndex(analysis.riskLevel)
-                            ? barColors[idx]
-                            : "bg-white/10"
-                        } ${active ? "shadow-[0_0_12px_rgba(255,255,255,0.28)]" : "opacity-60"}`}
-                      />
-                      <p
-                        className={`text-center text-[9px] font-bold tracking-widest ${
-                          active ? "text-white" : "text-zinc-500"
-                        }`}
-                      >
-                        {lbl}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
+            <div className="grid grid-cols-4 gap-2">
+              {["LOW", "MODERATE", "HIGH", "CRITICAL"].map((lbl, idx) => {
+                const active = idx === riskMeterIndex(analysis.riskLevel);
+                const barColors = [
+                  "bg-[#4ade80]",
+                  "bg-[#f2c483]",
+                  "bg-[#ff5a36]",
+                  "bg-[#ef1200]",
+                ];
+                return (
+                  <div key={lbl} className="space-y-1.5">
+                    <div
+                      className={`h-2.5 rounded-full transition-all ${
+                        idx <= riskMeterIndex(analysis.riskLevel)
+                          ? barColors[idx]
+                          : "bg-white/10"
+                      } ${active ? "ring-1 ring-white/40" : "opacity-55"}`}
+                    />
+                    <p
+                      className={`text-center text-[10px] font-bold tracking-widest ${
+                        active ? "text-white" : "text-[#9ca3af]"
+                      }`}
+                    >
+                      {lbl}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
 
-            <p className="rounded-xl border border-white/10 bg-[#13151d] p-4 text-sm leading-relaxed text-zinc-100">
+            <p className="rounded-xl border border-[#ef1200]/30 border-l-4 border-l-[#ef1200] bg-gradient-to-r from-[#280c0d] to-[#111317] p-4 sm:p-5 text-[15px] leading-relaxed text-[#f8f9fb]">
               {analysis.executiveSummary}
             </p>
 
-            {/* Color-coded Operational Guidance Grid */}
-            <div className="grid gap-4 md:grid-cols-2 text-xs">
-              <div className="rounded-xl border border-amber-500/35 bg-gradient-to-br from-amber-500/12 to-[#101116] p-4 space-y-2.5">
-                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-                  <span className="h-2 w-2 rounded-full bg-amber-400" />
+            {/* Operational Cards — Crimson / Headlight Gold / Cleared Green / Patrol Blue */}
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-xl border border-[#ef1200]/40 bg-gradient-to-br from-[#2f0a0d]/70 to-[#110f12] p-5 space-y-3">
+                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#ff7d73]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#ef1200]" />
                   Identified Road Hazards
                 </h3>
-                <ul className="list-disc pl-4 space-y-1.5 text-zinc-200 leading-relaxed">
+                <ul className="list-disc pl-5 space-y-2 text-[13px] text-[#f1f3f7] leading-relaxed">
                   {analysis.identifiedHazards.map((h, i) => (
                     <li key={i}>{h}</li>
                   ))}
                 </ul>
               </div>
 
-              <div className="rounded-xl border border-sky-500/35 bg-gradient-to-br from-sky-500/12 to-[#101116] p-4 space-y-2.5">
-                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-300">
-                  <span className="h-2 w-2 rounded-full bg-sky-400" />
+              <div className="rounded-xl border border-[#f2c483]/40 bg-gradient-to-br from-[#2b2011]/65 to-[#121214] p-5 space-y-3">
+                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#f2c483]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#f2c483]" />
                   Driving &amp; Speed Precautions
                 </h3>
-                <ul className="list-disc pl-4 space-y-1.5 text-zinc-200 leading-relaxed">
+                <ul className="list-disc pl-5 space-y-2 text-[13px] text-[#f1f3f7] leading-relaxed">
                   {analysis.drivingPrecautions.map((p, i) => (
                     <li key={i}>{p}</li>
                   ))}
                 </ul>
               </div>
 
-              <div className="rounded-xl border border-emerald-500/35 bg-gradient-to-br from-emerald-500/12 to-[#101116] p-4 space-y-2.5">
-                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <div className="rounded-xl border border-[#4ade80]/35 bg-gradient-to-br from-[#0e2619]/70 to-[#0e1211] p-5 space-y-3">
+                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#4ade80]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#4ade80]" />
                   Recommended Operator Actions
                 </h3>
-                <ul className="list-disc pl-4 space-y-1.5 text-zinc-200 leading-relaxed">
+                <ul className="list-disc pl-5 space-y-2 text-[13px] text-[#f1f3f7] leading-relaxed">
                   {analysis.recommendedOperatorActions.map((a, i) => (
                     <li key={i}>{a}</li>
                   ))}
                 </ul>
               </div>
 
-              <div className="rounded-xl border border-cyan-500/35 bg-gradient-to-br from-cyan-500/14 to-[#101116] p-4 space-y-2.5">
-                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-300">
-                  <span className="h-2 w-2 rounded-full bg-cyan-400" />
+              <div className="rounded-xl border border-[#7cb7ff]/40 bg-gradient-to-br from-[#102238]/75 to-[#0f1217] p-5 space-y-3">
+                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#7cb7ff]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#7cb7ff]" />
                   Suggested Driver Advisories
                 </h3>
-                <ul className="list-disc pl-4 space-y-1.5 text-zinc-200 leading-relaxed">
+                <ul className="list-disc pl-5 space-y-2 text-[13px] text-[#f1f3f7] leading-relaxed">
                   {analysis.driverAdvisoryMessages.map((m, i) => (
                     <li key={i}>{m}</li>
                   ))}
@@ -1035,7 +1045,7 @@ export default function WeatherIntelligenceClient({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-zinc-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3.5 text-xs text-[#c8cdd6]">
               <span>{analysis.measuredVsInferredNote}</span>
               <span className="font-mono">
                 Model: {analysis.modelUsed} · Generated:{" "}
